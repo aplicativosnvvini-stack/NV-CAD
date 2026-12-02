@@ -80,7 +80,7 @@ void LC_WidgetFactory::initWidgets(){
 }
 
 void LC_WidgetFactory::initLeftCADSidebar(){
-    const bool enable_left_sidebar = LC_GET_ONE_BOOL("Startup", "EnableLeftSidebar", true);
+    const bool enable_left_sidebar = LC_GET_ONE_BOOL("Startup", "EnableLeftSidebar", false);
     if (enable_left_sidebar) {
         const bool cadSidebarUngrouped = LC_GET_ONE_BOOL("Startup", "CADSideBarUngrouped", false);
         LC_GROUP("Widgets"); {
@@ -382,7 +382,11 @@ void LC_WidgetFactory::createRightSidebar(QG_ActionHandler* actionHandler){
     m_appWin->tabifyDockWidget(dock_property_sheet, dock_ucss);
     m_appWin->tabifyDockWidget(dock_ucss, dock_views);
     // Below the tabs, so that the Command Line and the Layer List are both shown (as in 2.2.x)
-    m_appWin->addDockWidget(Qt::RightDockWidgetArea, dock_command, Qt::Vertical);
+    m_appWin->addDockWidget(Qt::BottomDockWidgetArea, dock_command);
+    for (auto* dock : {dock_property_sheet, dock_layer, dock_block}) {
+        dock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+        dock->setFeatures(dock->features() | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetClosable);
+    }
     dock_layer->raise();
 
     updateDockWidgetsTitleBarType(m_appWin, verticalTitle);
