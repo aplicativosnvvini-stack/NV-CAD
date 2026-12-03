@@ -53,6 +53,8 @@
 #include <QTimer>
 #include <QToolBar>
 #include <QPalette>
+#include <QPainter>
+#include <QPixmap>
 #include <QStyleFactory>
 #include <QWindow>
 
@@ -141,7 +143,20 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
 #ifdef _WINDOWS
     qt_ntfs_permission_lookup++; // turn checking on
 #endif
-    setWindowIcon(QIcon(QC_APP_ICON));
+    QPixmap nvIcon(64, 64);
+    nvIcon.fill(Qt::transparent);
+    {
+        QPainter painter(&nvIcon);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor("#182637"));
+        painter.drawRoundedRect(1, 1, 62, 62, 10, 10);
+        painter.setPen(QPen(QColor("#69b9ff"), 5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.drawPolyline(QPolygonF{QPointF(10,44), QPointF(10,20), QPointF(29,44), QPointF(29,20)});
+        painter.drawPolyline(QPolygonF{QPointF(35,20), QPointF(46,44), QPointF(57,20)});
+    }
+    setWindowIcon(QIcon(nvIcon));
+    qApp->setWindowIcon(QIcon(nvIcon));
 
     LC_ApplicationWindowInitializer initializer(this);
     initializer.initApplication();
@@ -164,6 +179,8 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
     setStyleSheet(QStringLiteral(
         "QMainWindow::separator { background: #344355; width: 3px; height: 3px; }"
         "QToolBar { background: #263344; border: 0; spacing: 3px; }"
+        "QFrame#nvRibbonGroup { border: 0; border-right: 1px solid #46576b; }"
+        "QFrame#nvRibbonGroup QLabel { color: #bac9d8; font-size: 11px; }"
         "QTabWidget::pane { border: 1px solid #39495c; background: #263344; }"
         "QTabBar::tab { background: #202b39; color: #d8e4ef; padding: 5px 14px; }"
         "QTabBar::tab:selected { background: #345a80; color: white; }"
@@ -177,7 +194,7 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
     ));
     QTimer::singleShot(0, this, [this] {
         for (auto* toolbar : findChildren<QToolBar*>()) {
-            if (toolbar->objectName() == "nv_ribbon") {
+            if (toolbar->objectName() == "nv_ribbon" || toolbar->objectName() == "nv_quick_access") {
                 toolbar->show();
             } else if (toolBarArea(toolbar) == Qt::TopToolBarArea &&
                        toolbar != m_toolOptionsToolbar) {
@@ -187,6 +204,11 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
         if (auto* command = findChild<QDockWidget*>("command_dockwidget")) {
             addDockWidget(Qt::BottomDockWidgetArea, command);
             requestDockVisible(command);
+            resizeDocks({command}, {85}, Qt::Vertical);
+        }
+        if (auto* layers = findChild<QDockWidget*>("layer_dockwidget")) {
+            requestDockVisible(layers);
+            resizeDocks({layers}, {245}, Qt::Horizontal);
         }
     });
 
