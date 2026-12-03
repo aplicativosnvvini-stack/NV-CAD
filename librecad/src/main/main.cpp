@@ -229,8 +229,8 @@ void loadTranslations() {
     RS_DEBUG->print("main: loading translation..");
 
     LC_GROUP("Appearance");
-    const QString lang = LC_GET_STR("Language", "en");
-    const QString langCmd = LC_GET_STR("LanguageCmd", "en");
+    const QString lang = QStringLiteral("en");
+    const QString langCmd = QStringLiteral("en");
     LC_GROUP_END();
 
     RS_SYSTEM->loadTranslation(lang, langCmd);
@@ -416,12 +416,12 @@ int main(int argc, char** argv) {
     const auto versionStr = XSTR(LC_VERSION);
 
     LC_Application app(argc, argv);
-    QCoreApplication::setOrganizationName("LibreCAD");
+    QCoreApplication::setOrganizationName("NV-CAD");
     // Application name is "LibreCAD-<schemaMajor>" so each major release
     // line gets its own QSettings backing store. RS_Settings::init() picks
     // up the prior-major store on first launch and copies it in.
     QCoreApplication::setApplicationName(
-        QStringLiteral("LibreCAD-%1").arg(RS_Settings::LC_SETTINGS_SCHEMA_MAJOR));
+        QStringLiteral("NV-CAD"));
     QCoreApplication::setApplicationVersion(versionStr);
 
 
@@ -530,11 +530,11 @@ int main(int argc, char** argv) {
     app.installEventFilter(&appWin);
 #endif
     RS_DEBUG->print("main: setting caption");
-    QString mainWinTitle = applicationName;
+    QString mainWinTitle = QStringLiteral("NV-CAD");
 
     const bool showVersionInTitle = LC_GET_ONE_BOOL("Startup","ShowVersionInTitle", true);
     if (showVersionInTitle) {
-        mainWinTitle = applicationName + " [" + versionStr + "]";
+        mainWinTitle = QStringLiteral("NV-CAD [0.3 Alpha]");
     }
 
     appWin.setWindowTitle(mainWinTitle);
