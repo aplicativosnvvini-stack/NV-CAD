@@ -27,7 +27,7 @@ SetCompressor /SOLID lzma
 ;--------------------------------
 ; Basic definitions
 !ifndef APPNAME
-    !define APPNAME "LibreCAD"
+    !define APPNAME "NV-CAD"
 !endif
 !define MUI_ICON  "..\..\librecad\res\images\librecad.ico"
 !define MUI_UNICON "..\..\desktop\res_old\main\uninstall.ico"
@@ -36,24 +36,24 @@ SetCompressor /SOLID lzma
 ; /DAMD64 or /DARM64 passed by build-windows.bat; default is x86
 !ifdef AMD64
     !define ARCH_SUFFIX "x64"
-    !define INSTALL_DIR "$PROGRAMFILES64\LibreCAD"
+    !define INSTALL_DIR "$PROGRAMFILES64\NV-CAD"
     !define REG_VIEW 64
 !else ifdef ARM64
     !define ARCH_SUFFIX "arm64"
-    !define INSTALL_DIR "$PROGRAMFILES64\LibreCAD"
+    !define INSTALL_DIR "$PROGRAMFILES64\NV-CAD"
     !define REG_VIEW 64
 !else
     !define ARCH_SUFFIX "x86"
-    !define INSTALL_DIR "$PROGRAMFILES\LibreCAD"
+    !define INSTALL_DIR "$PROGRAMFILES\NV-CAD"
     !define REG_VIEW 32
 !endif
 ; Per-architecture registry paths — allows x64 and ARM64 to coexist
-!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LibreCAD-${ARCH_SUFFIX}"
-!define APPREG    "Software\LibreCAD\${ARCH_SUFFIX}"
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NV-CAD-${ARCH_SUFFIX}"
+!define APPREG    "Software\NV-CAD\${ARCH_SUFFIX}"
 ;--------------------------------
 ; General - Dynamic output filename with version and architecture
 Name "${APPNAME} ${SCMREVISION}"
-OutFile "../../generated/LibreCAD-${SCMREVISION}-Windows-${ARCH_SUFFIX}.exe"
+OutFile "../../generated/NV-CAD-${SCMREVISION}-Windows-${ARCH_SUFFIX}.exe"
 InstallDir "${INSTALL_DIR}"
 InstallDirRegKey HKLM "${APPREG}" ""
 RequestExecutionLevel admin
@@ -69,7 +69,7 @@ VIAddVersionKey "LegalCopyright" "LibreCAD Team"
 ;--------------------------------
 ; Interface
 !define MUI_ABORTWARNING
-!define MUI_FINISHPAGE_RUN "$INSTDIR\LibreCAD.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\NVCAD.exe"
 ;--------------------------------
 ; Pages
 !insertmacro MUI_PAGE_LICENSE "../../licenses/gpl-2.0.txt"
@@ -127,8 +127,8 @@ VIAddVersionKey "LegalCopyright" "LibreCAD Team"
 ;--------------------------------
 ; Component descriptions
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The core files required to run LibreCAD."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecAssoc} "Associate .dxf and .dwg files with LibreCAD so double-clicking them opens in the application."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The core files required to run NV-CAD."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecAssoc} "Associate .dxf and .dwg files with NV-CAD so double-clicking them opens in the application."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 ;--------------------------------
 ; Installer Sections
@@ -138,7 +138,7 @@ Section "Main Section" SecMain
   SetRegView ${REG_VIEW}
   SetOutPath "$INSTDIR"
   ; Require the application, not just files copied from build intermediates.
-  File "..\..\windows\LibreCAD.exe"
+  File /oname=NVCAD.exe "..\..\windows\LibreCAD.exe"
   File /r /x "LibreCAD.exe" /x "*.pdb" /x "*.lib" /x "translations" "..\..\windows\*.*"
   
   ; Ensure application icon is installed (required for shortcuts and Add/Remove Programs)
@@ -179,36 +179,36 @@ Section "Main Section" SecMain
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   SetShellVarContext all
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\LibreCAD.exe" "" "$INSTDIR\librecad.ico"
+  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\NVCAD.exe" "" "$INSTDIR\librecad.ico"
   CreateShortCut "$SMPROGRAMS\${APPNAME}\Uninstall.lnk" "$INSTDIR\Uninstall.exe" "" "${MUI_UNICON}"
-  CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\LibreCAD.exe" "" "$INSTDIR\librecad.ico"
+  CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\NVCAD.exe" "" "$INSTDIR\librecad.ico"
   ; Add/Remove Programs entries - show architecture
   WriteRegStr HKLM "${UNINSTKEY}" "DisplayName" "${APPNAME} ${SCMREVISION} (${ARCH_SUFFIX})"
   WriteRegStr HKLM "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\librecad.ico"
   WriteRegStr HKLM "${UNINSTKEY}" "DisplayVersion" "${SCMREVISION}"
-  WriteRegStr HKLM "${UNINSTKEY}" "Publisher" "LibreCAD Team"
-  WriteRegStr HKLM "${UNINSTKEY}" "URLInfoAbout" "https://librecad.org"
+  WriteRegStr HKLM "${UNINSTKEY}" "Publisher" "NV-CAD (based on LibreCAD)"
+  WriteRegStr HKLM "${UNINSTKEY}" "URLInfoAbout" "https://github.com/aplicativosnvvini-stack/NV-CAD"
   WriteRegStr HKLM "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "${UNINSTKEY}" "UninstallString" "$INSTDIR\Uninstall.exe"
   WriteRegDWORD HKLM "${UNINSTKEY}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINSTKEY}" "NoRepair" 1
   ; Check for errors on uninstaller registration
 SectionEnd
-Section "Associate .dxf and .dwg files" SecAssoc
+Section /o "Associate .dxf and .dwg files" SecAssoc
   ; Set registry view (same as main section)
   SetRegView ${REG_VIEW}
 
   ; ── .dxf ──────────────────────────────────────────────────────────────────
   ; Back up existing association if not already ours
   ReadRegStr $R0 HKCR ".dxf" ""
-  ${If} $R0 != "LibreCAD.DXF"
+  ${If} $R0 != "NVCAD.DXF"
     WriteRegStr HKLM "${APPREG}" "OldDXFAssoc" $R0
   ${EndIf}
   ClearErrors
-  WriteRegStr HKCR ".dxf"                         "" "LibreCAD.DXF"
-  WriteRegStr HKCR "LibreCAD.DXF"                 "" "AutoCAD DXF Drawing"
-  WriteRegStr HKCR "LibreCAD.DXF\DefaultIcon"     "" "$INSTDIR\librecad.ico,0"
-  WriteRegStr HKCR "LibreCAD.DXF\shell\open\command" "" '"$INSTDIR\LibreCAD.exe" "%1"'
+  WriteRegStr HKCR ".dxf"                         "" "NVCAD.DXF"
+  WriteRegStr HKCR "NVCAD.DXF"                 "" "AutoCAD DXF Drawing"
+  WriteRegStr HKCR "NVCAD.DXF\DefaultIcon"     "" "$INSTDIR\librecad.ico,0"
+  WriteRegStr HKCR "NVCAD.DXF\shell\open\command" "" '"$INSTDIR\NVCAD.exe" "%1"'
   ${If} ${Errors}
     MessageBox MB_OK|MB_ICONEXCLAMATION "Failed to set .dxf file association!"
     Abort
@@ -217,14 +217,14 @@ Section "Associate .dxf and .dwg files" SecAssoc
   ; ── .dwg ──────────────────────────────────────────────────────────────────
   ; Back up existing association if not already ours
   ReadRegStr $R0 HKCR ".dwg" ""
-  ${If} $R0 != "LibreCAD.DWG"
+  ${If} $R0 != "NVCAD.DWG"
     WriteRegStr HKLM "${APPREG}" "OldDWGAssoc" $R0
   ${EndIf}
   ClearErrors
-  WriteRegStr HKCR ".dwg"                         "" "LibreCAD.DWG"
-  WriteRegStr HKCR "LibreCAD.DWG"                 "" "AutoCAD DWG Drawing"
-  WriteRegStr HKCR "LibreCAD.DWG\DefaultIcon"     "" "$INSTDIR\librecad.ico,0"
-  WriteRegStr HKCR "LibreCAD.DWG\shell\open\command" "" '"$INSTDIR\LibreCAD.exe" "%1"'
+  WriteRegStr HKCR ".dwg"                         "" "NVCAD.DWG"
+  WriteRegStr HKCR "NVCAD.DWG"                 "" "AutoCAD DWG Drawing"
+  WriteRegStr HKCR "NVCAD.DWG\DefaultIcon"     "" "$INSTDIR\librecad.ico,0"
+  WriteRegStr HKCR "NVCAD.DWG\shell\open\command" "" '"$INSTDIR\NVCAD.exe" "%1"'
   ${If} ${Errors}
     MessageBox MB_OK|MB_ICONEXCLAMATION "Failed to set .dwg file association!"
     Abort
@@ -241,9 +241,9 @@ Section "Uninstall"
   RMDir /r "$SMPROGRAMS\${APPNAME}"
   RMDir /r "$INSTDIR"
   ; ── Restore .dxf association ────────────────────────────────────────────────
-  DeleteRegKey HKCR "LibreCAD.DXF"
+  DeleteRegKey HKCR "NVCAD.DXF"
   ReadRegStr $R0 HKCR ".dxf" ""
-  ${If} $R0 == "LibreCAD.DXF"
+  ${If} $R0 == "NVCAD.DXF"
     ReadRegStr $R1 HKLM "${APPREG}" "OldDXFAssoc"
     ${If} $R1 == ""
       DeleteRegKey HKCR ".dxf"
@@ -253,9 +253,9 @@ Section "Uninstall"
   ${EndIf}
 
   ; ── Restore .dwg association ────────────────────────────────────────────────
-  DeleteRegKey HKCR "LibreCAD.DWG"
+  DeleteRegKey HKCR "NVCAD.DWG"
   ReadRegStr $R0 HKCR ".dwg" ""
-  ${If} $R0 == "LibreCAD.DWG"
+  ${If} $R0 == "NVCAD.DWG"
     ReadRegStr $R1 HKLM "${APPREG}" "OldDWGAssoc"
     ${If} $R1 == ""
       DeleteRegKey HKCR ".dwg"
