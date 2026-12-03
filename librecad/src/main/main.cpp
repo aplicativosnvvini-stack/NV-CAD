@@ -534,7 +534,7 @@ int main(int argc, char** argv) {
 
     const bool showVersionInTitle = LC_GET_ONE_BOOL("Startup","ShowVersionInTitle", true);
     if (showVersionInTitle) {
-        mainWinTitle = QStringLiteral("NV-CAD [0.3 Alpha]");
+        mainWinTitle = QStringLiteral("NV-CAD [0.4 Alpha]");
     }
 
     appWin.setWindowTitle(mainWinTitle);
@@ -577,7 +577,7 @@ int main(int argc, char** argv) {
     if (splash != nullptr){
         RS_DEBUG->print("main: updating splash");
         splash->raise();
-        splash->showMessage(QObject::tr("Loading..."), Qt::AlignRight|Qt::AlignBottom, Qt::black);
+        splash->showMessage(QObject::tr("Loading..."), Qt::AlignRight|Qt::AlignBottom, Qt::white);
         RS_DEBUG->print("main: processing events");
         qApp->processEvents();
         RS_DEBUG->print("main: updating splash: OK");
@@ -660,10 +660,7 @@ QPixmap getSplashImage(const std::unique_ptr<QSplashScreen>& splash, const QStri
             return;
         }
 
-    const QString label = LCReleaseLabel();
-        if (label.isEmpty()) {
-            return;
-        }
+    const QString label = QStringLiteral("ALPHA");
 
         const QPixmap splashImage = getSplashImage(splash, label);
         splash->setPixmap(splashImage);
@@ -679,20 +676,34 @@ QPixmap getSplashImage(const std::unique_ptr<QSplashScreen>& splash, const QStri
             return {};
         }
 
-        auto splashFileName = ":/images/splash_librecad.png";
-        if (LC_IconColorsOptions::isDarkColorScheme()) {
-            splashFileName = ":/images/splash_librecad_dark.svg";
-        }
-        QPixmap pixmapSplash(splashFileName);
+        QPixmap pixmapSplash(542, 337);
+        pixmapSplash.fill(QColor("#182331"));
         QPainter painter(&pixmapSplash);
-        const double factorX = pixmapSplash.width()/542.;
-        const double factorY = pixmapSplash.height()/337.;
-        painter.setPen(QColor(255, 0, 0, 128));
-        const QRectF labelRect{QPointF{280.*factorX, 130.*factorY}, QPointF{480.*factorX, 170.*factorY}};
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(QColor("#41658a"), 2));
+        painter.drawRect(20, 20, 501, 296);
+        painter.setPen(QPen(QColor("#69b9f5"), 5));
+        painter.drawLine(55, 95, 55, 45);
+        painter.drawLine(55, 45, 95, 95);
+        painter.drawLine(95, 95, 95, 45);
+        painter.drawLine(110, 45, 130, 95);
+        painter.drawLine(130, 95, 150, 45);
         QFont font;
-        font.setPixelSize(static_cast<int>(labelRect.height()) - 2);
+        font.setPixelSize(48);
+        font.setBold(true);
         painter.setFont(font);
-        painter.drawText(labelRect,Qt::AlignRight, label);
+        painter.setPen(QColor("#e9f0f8"));
+        painter.drawText(QRect(50, 105, 442, 65), Qt::AlignLeft | Qt::AlignVCenter, "NV-CAD");
+        font.setPixelSize(19);
+        font.setBold(false);
+        painter.setFont(font);
+        painter.drawText(52, 196, "Surveying & Drafting");
+        font.setPixelSize(13);
+        painter.setFont(font);
+        painter.setPen(QColor("#a9c4dd"));
+        painter.drawText(52, 235, "Version 0.4 Alpha");
+        painter.drawText(52, 275, "Based on LibreCAD | GPL");
+        painter.end();
         return pixmapSplash;
     }
 }
