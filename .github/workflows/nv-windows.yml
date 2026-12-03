@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: nv-windows-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   BuildWindows64:
     runs-on: windows-2022
@@ -127,7 +130,7 @@ jobs:
 
       - name: Rename installer
         run: |
-          mv generated/LibreCAD-*.exe LibreCAD-`git describe --always`-win-x64.exe
+          mv generated/NV-CAD-*.exe NV-CAD-0.4-alpha-`git rev-parse --short HEAD`-win-x64.exe
         shell: bash
 
       - name: Upload artifact
@@ -135,4 +138,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: win64Assets
-          path: LibreCAD*.exe
+          path: NV-CAD*.exe
