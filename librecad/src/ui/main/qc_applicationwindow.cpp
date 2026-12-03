@@ -52,6 +52,8 @@
 #include <QStyleHints>
 #include <QTimer>
 #include <QToolBar>
+#include <QPalette>
+#include <QStyleFactory>
 #include <QWindow>
 
 #include <algorithm>
@@ -143,6 +145,50 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
 
     LC_ApplicationWindowInitializer initializer(this);
     initializer.initApplication();
+
+    // NV workspace: replace legacy chrome while retaining native actions.
+    qApp->setStyle(QStyleFactory::create("Fusion"));
+    QPalette nvPalette;
+    nvPalette.setColor(QPalette::Window, QColor("#222d3b"));
+    nvPalette.setColor(QPalette::WindowText, QColor("#e3eaf3"));
+    nvPalette.setColor(QPalette::Base, QColor("#17212d"));
+    nvPalette.setColor(QPalette::AlternateBase, QColor("#253244"));
+    nvPalette.setColor(QPalette::Text, QColor("#e3eaf3"));
+    nvPalette.setColor(QPalette::Button, QColor("#293749"));
+    nvPalette.setColor(QPalette::ButtonText, QColor("#e3eaf3"));
+    nvPalette.setColor(QPalette::Highlight, QColor("#32679b"));
+    nvPalette.setColor(QPalette::HighlightedText, Qt::white);
+    nvPalette.setColor(QPalette::ToolTipBase, QColor("#303f51"));
+    nvPalette.setColor(QPalette::ToolTipText, Qt::white);
+    qApp->setPalette(nvPalette);
+    setStyleSheet(QStringLiteral(
+        "QMainWindow::separator { background: #344355; width: 3px; height: 3px; }"
+        "QToolBar { background: #263344; border: 0; spacing: 3px; }"
+        "QTabWidget::pane { border: 1px solid #39495c; background: #263344; }"
+        "QTabBar::tab { background: #202b39; color: #d8e4ef; padding: 5px 14px; }"
+        "QTabBar::tab:selected { background: #345a80; color: white; }"
+        "QToolButton { border: 1px solid transparent; padding: 3px; color: #e3eaf3; }"
+        "QToolButton:hover { background: #354c65; border-color: #58718a; }"
+        "QToolButton:checked { background: #32679b; }"
+        "QDockWidget::title { background: #304054; padding: 5px; color: #e3eaf3; }"
+        "QStatusBar { background: #202b39; }"
+        "QMenuBar { background: #202b39; color: #e3eaf3; }"
+        "QMenuBar::item:selected { background: #345a80; }"
+    ));
+    QTimer::singleShot(0, this, [this] {
+        for (auto* toolbar : findChildren<QToolBar*>()) {
+            if (toolbar->objectName() == "nv_ribbon") {
+                toolbar->show();
+            } else if (toolBarArea(toolbar) == Qt::TopToolBarArea &&
+                       toolbar != m_toolOptionsToolbar) {
+                toolbar->hide();
+            }
+        }
+        if (auto* command = findChild<QDockWidget*>("command_dockwidget")) {
+            addDockWidget(Qt::BottomDockWidgetArea, command);
+            requestDockVisible(command);
+        }
+    });
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     // Re-apply icon styling defaults when the OS color scheme flips so the
