@@ -66,12 +66,12 @@ if ($qtVersion -notmatch '^\d+\.\d+(\.\d+)?$') {
 
 # 4. Per-architecture display names
 if ($Architecture -eq "AMD64") {
-    $appKeyName = "LibreCADx64"
-    $appName    = "LibreCAD (x64)"
+    $appKeyName = "NVCADx64"
+    $appName    = "NV-CAD"
     $archSuffix = "_x64"
 } else {
-    $appKeyName = "LibreCADARM64"
-    $appName    = "LibreCAD (ARM64)"
+    $appKeyName = "NVCADARM64"
+    $appName    = "NV-CAD"
     $archSuffix = "_arm64"
 }
 
@@ -87,7 +87,7 @@ $lines = @(
     "!define Qt_Dir       `"$qtRoot`""
     "!define Qt_Version   `"$qtVersion`""
     "!define MSVC_Ver     `"$archSubdir`""
-    "!define InstallerName `"LibreCAD-Installer`""
+    "!define InstallerName `"NV-CAD-Installer`""
     "!define ProgramsFolder `"`$PROGRAMFILES64`""
     "!define AppKeyName   `"$appKeyName`""
     "!define AppName      `"$appName`""
