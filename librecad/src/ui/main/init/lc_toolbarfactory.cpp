@@ -26,6 +26,10 @@
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QLabel>
+#include <QFrame>
+#include <QPainter>
+#include <QPixmap>
+#include <QDockWidget>
 #include <QToolButton>
 #include <QSettings>
 
@@ -50,6 +54,14 @@ void LC_ToolbarFactory::initToolBars(){
     m_showToolbarTooltips = LC_GET_ONE_BOOL("Startup", "ShowToolbarsTooltip", true);
     initCADToolbars();
     createStandardToolbars();
+    auto* quick = new QToolBar("Quick Access", m_appWin);
+    quick->setObjectName("nv_quick_access");
+    quick->setMovable(false);
+    quick->setIconSize(QSize(16, 16));
+    for (const char* name : {"FileNew", "FileOpen", "FileSave", "FilePrint", "EditUndo", "EditRedo"}) {
+        if (auto* action = m_agm->getActionByName(name)) quick->addAction(action);
+    }
+    addToTop(quick);
     // NV compact ribbon: reuse the original CAD actions, not duplicate commands.
     auto* ribbon = new QToolBar("NV Ribbon", m_appWin);
     ribbon->setObjectName("nv_ribbon");
@@ -69,9 +81,11 @@ void LC_ToolbarFactory::initToolBars(){
     };
     auto group = [&](QHBoxLayout* page, const QString& title,
                      std::initializer_list<std::pair<const char*, const char*>> items) {
-        auto* panel = new QWidget(tabs);
+        auto* panel = new QFrame(tabs);
+        panel->setObjectName("nvRibbonGroup");
+        panel->setFrameShape(QFrame::StyledPanel);
         auto* vertical = new QVBoxLayout(panel);
-        vertical->setContentsMargins(2, 0, 2, 0);
+        vertical->setContentsMargins(5, 1, 5, 1);
         vertical->setSpacing(1);
         auto* buttons = new QHBoxLayout;
         buttons->setSpacing(2);
@@ -80,7 +94,8 @@ void LC_ToolbarFactory::initToolBars(){
                 auto* button = new QToolButton(panel);
                 button->setDefaultAction(action);
                 button->setText(QString::fromLatin1(item.second));
-                button->setIconSize(QSize(20, 20));
+                button->setIconSize(QSize(18, 18));
+                button->setMinimumHeight(38);
                 button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
                 button->setAutoRaise(true);
                 buttons->addWidget(button);
@@ -96,13 +111,21 @@ void LC_ToolbarFactory::initToolBars(){
     group(home, "Draw", {{"DrawLine","Line"},{"DrawPolyline","Polyline"},{"DrawCircle","Circle"},{"DrawArc","Arc"},{"DrawLineRectangle","Rectangle"},{"DrawHatch","Hatch"}});
     group(home, "Modify", {{"ModifyMove","Move / Copy"},{"ModifyRotate","Rotate"},{"ModifyTrim","Trim"},{"ModifyOffset","Offset"},{"ModifyMirror","Mirror"},{"ModifyScale","Scale"}});
     group(home, "Annotation", {{"DrawText","Text"},{"DimAligned","Dimension"}});
+    group(home, "Layers", {{"LayersAdd","New"},{"LayersEdit","Edit"},{"LayersToggleView","On/Off"},{"LayersToggleLock","Lock"}});
     home->addStretch();
+    auto* insert = makePage("Insert");
+    group(insert, "Blocks", {{"BlocksInsert","Insert"},{"BlocksCreate","Create"},{"BlocksEdit","Edit"},{"BlocksImport","Import"}});
+    group(insert, "References", {{"DrawImage","Image"}});
+    insert->addStretch();
     auto* annotate = makePage("Annotate");
     group(annotate, "Dimensions", {{"DimAligned","Aligned"},{"DimLinear","Linear"},{"DimAngular","Angular"},{"DimRadial","Radius"},{"DimDiametric","Diameter"},{"DimLeader","Leader"}});
     annotate->addStretch();
     auto* tools = makePage("Modify");
     group(tools, "Edit", {{"ModifyTrim2","Trim Two"},{"ModifyStretch","Stretch"},{"ModifyRound","Fillet"},{"ModifyBevel","Chamfer"},{"ModifyLineJoin","Join"},{"BlocksExplode","Explode"}});
     tools->addStretch();
+    auto* output = makePage("Output");
+    group(output, "Print", {{"FilePrint","Print"},{"FilePrintPreview","Preview"},{"FilePrintPDF","PDF"}});
+    output->addStretch();
     ribbon->addWidget(tabs);
     m_appWin->addToolBarBreak(Qt::TopToolBarArea);
     addToTop(ribbon);
