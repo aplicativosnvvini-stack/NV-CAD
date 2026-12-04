@@ -42,7 +42,8 @@ void aboutImageLabels(QLabel* label) {
     }
 
     const QString versionLabel = LCReleaseLabel();
-    label->setPixmap(QPixmap{":images/librecad01_" + versionLabel.toLower() + ".png"});
+    label->setPixmap(QPixmap{":/images/librecad.png"});
+    setWindowTitle("About NV-CAD 0.6 Alpha");
     QPixmap pixmap = label->pixmap();  // Create a mutable copy
 
     QPainter painter(&pixmap);
