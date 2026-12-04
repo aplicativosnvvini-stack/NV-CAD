@@ -45,6 +45,40 @@ jobs:
           ls -ld boost/boost/version.hpp
         shell: bash
 
+      - name: Generate NV visual identity
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap 64,64
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+          $g.Clear([System.Drawing.ColorTranslator]::FromHtml('#182637'))
+          $pen = New-Object System.Drawing.Pen ([System.Drawing.ColorTranslator]::FromHtml('#69b9ff')),5
+          $g.DrawLines($pen, [System.Drawing.Point[]]@([System.Drawing.Point]::new(10,44),[System.Drawing.Point]::new(10,20),[System.Drawing.Point]::new(29,44),[System.Drawing.Point]::new(29,20)))
+          $g.DrawLines($pen, [System.Drawing.Point[]]@([System.Drawing.Point]::new(35,20),[System.Drawing.Point]::new(46,44),[System.Drawing.Point]::new(57,20)))
+          $png = Join-Path $PWD 'librecad/res/images/librecad.png'
+          $bmp.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+          # ICO container with a 32-bit DIB and AND mask, supported by NSIS and Windows RC.
+          $ms = New-Object System.IO.MemoryStream
+          $w = New-Object System.IO.BinaryWriter $ms
+          $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]1)
+          $w.Write([byte]64); $w.Write([byte]64); $w.Write([byte]0); $w.Write([byte]0)
+          $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]16936); $w.Write([uint32]22)
+          $w.Write([uint32]40); $w.Write([int32]64); $w.Write([int32]128)
+          $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]0); $w.Write([uint32]16384)
+          1..4 | ForEach-Object { $w.Write([uint32]0) }
+          for ($y=63; $y -ge 0; $y--) {
+            for ($x=0; $x -lt 64; $x++) {
+              $p = $bmp.GetPixel($x,$y)
+              $w.Write([byte]$p.B); $w.Write([byte]$p.G); $w.Write([byte]$p.R); $w.Write([byte]255)
+            }
+          }
+          $w.Write([byte[]]::new(512)); $w.Flush()
+          $ico = $ms.ToArray()
+          [IO.File]::WriteAllBytes((Join-Path $PWD 'librecad/res/images/librecad.ico'), $ico)
+          [IO.File]::WriteAllBytes((Join-Path $PWD 'desktop/res_old/main/uninstall.ico'), $ico)
+          $pen.Dispose(); $g.Dispose(); $bmp.Dispose(); $w.Dispose(); $ms.Dispose()
+
       - name: Configure CMake
         run: |
           cmake.exe -S . -B generated -G "Visual Studio 17 2022" -DBOOST_ROOT="%CD%\boost"
@@ -130,7 +164,7 @@ jobs:
 
       - name: Rename installer
         run: |
-          mv generated/NV-CAD-*.exe NV-CAD-0.4-alpha-`git rev-parse --short HEAD`-win-x64.exe
+          mv generated/NV-CAD-*.exe NV-CAD-0.6-alpha-`git rev-parse --short HEAD`-win-x64.exe
         shell: bash
 
       - name: Upload artifact
