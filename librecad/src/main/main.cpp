@@ -534,7 +534,7 @@ int main(int argc, char** argv) {
 
     const bool showVersionInTitle = LC_GET_ONE_BOOL("Startup","ShowVersionInTitle", true);
     if (showVersionInTitle) {
-        mainWinTitle = QStringLiteral("NV-CAD [0.6 Alpha]");
+        mainWinTitle = QStringLiteral("NV-CAD [0.7 Alpha]");
     }
 
     appWin.setWindowTitle(mainWinTitle);
@@ -701,7 +701,7 @@ QPixmap getSplashImage(const std::unique_ptr<QSplashScreen>& splash, const QStri
         font.setPixelSize(13);
         painter.setFont(font);
         painter.setPen(QColor("#a9c4dd"));
-        painter.drawText(52, 235, "Version 0.6 Alpha");
+        painter.drawText(52, 235, "Version 0.7 Alpha");
         painter.drawText(52, 275, "Based on LibreCAD | GPL");
         painter.end();
         return pixmapSplash;
