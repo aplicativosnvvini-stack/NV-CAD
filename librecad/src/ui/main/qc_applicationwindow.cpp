@@ -159,6 +159,7 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
     qApp->setWindowIcon(QIcon(nvIcon));
 
     LC_ApplicationWindowInitializer initializer(this);
+    LC_SET_ONE("InfoOverlayCursor", "Enabled", false);
     initializer.initApplication();
 
     // NV workspace: replace legacy chrome while retaining native actions.
@@ -176,20 +177,25 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
     nvPalette.setColor(QPalette::ToolTipBase, QColor("#303f51"));
     nvPalette.setColor(QPalette::ToolTipText, Qt::white);
     qApp->setPalette(nvPalette);
+    LC_IconColorsOptions nvIcons;
+    nvIcons.resetToDefaults();
+    nvIcons.applyOptions();
+    fireIconsRefresh();
     setStyleSheet(QStringLiteral(
         "QMainWindow::separator { background: #344355; width: 3px; height: 3px; }"
-        "QToolBar { background: #263344; border: 0; spacing: 3px; }"
+        "QToolBar { background: #35475b; border: 0; spacing: 3px; }"
         "QFrame#nvRibbonGroup { border: 0; border-right: 1px solid #46576b; }"
         "QFrame#nvRibbonGroup QLabel { color: #bac9d8; font-size: 11px; }"
-        "QTabWidget::pane { border: 1px solid #39495c; background: #263344; }"
-        "QTabBar::tab { background: #202b39; color: #d8e4ef; padding: 5px 14px; }"
+        "QTabWidget::pane { border: 1px solid #39495c; background: #35475b; }"
+        "QTabBar::tab { background: #29343f; color: #d8e4ef; padding: 3px 10px; }"
         "QTabBar::tab:selected { background: #345a80; color: white; }"
-        "QToolButton { border: 1px solid transparent; padding: 3px; color: #e3eaf3; }"
+        "QToolButton { border: 1px solid transparent; padding: 2px; color: #e3eaf3; }"
         "QToolButton:hover { background: #354c65; border-color: #58718a; }"
         "QToolButton:checked { background: #32679b; }"
         "QDockWidget::title { background: #304054; padding: 5px; color: #e3eaf3; }"
-        "QStatusBar { background: #202b39; }"
-        "QMenuBar { background: #202b39; color: #e3eaf3; }"
+        "QStatusBar { background: #29343f; }"
+        "QLineEdit, QTextEdit, QPlainTextEdit { color: #eaf4fc; background: #26323f; }"
+        "QMenuBar { background: #29343f; color: #e3eaf3; }"
         "QMenuBar::item:selected { background: #345a80; }"
     ));
     QTimer::singleShot(0, this, [this] {
@@ -204,11 +210,18 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
         if (auto* command = findChild<QDockWidget*>("command_dockwidget")) {
             addDockWidget(Qt::BottomDockWidgetArea, command);
             requestDockVisible(command);
-            resizeDocks({command}, {85}, Qt::Vertical);
+            resizeDocks({command}, {65}, Qt::Vertical);
         }
         if (auto* layers = findChild<QDockWidget*>("layer_dockwidget")) {
             requestDockVisible(layers);
-            resizeDocks({layers}, {245}, Qt::Horizontal);
+            addDockWidget(Qt::LeftDockWidgetArea, layers);
+            resizeDocks({layers}, {230}, Qt::Horizontal);
+            if (auto* props = findChild<QDockWidget*>("property_sheet")) {
+                addDockWidget(Qt::LeftDockWidgetArea, props);
+                tabifyDockWidget(layers, props);
+                requestDockVisible(props);
+                props->raise();
+            }
         }
     });
 
