@@ -164,7 +164,7 @@ jobs:
 
       - name: Rename installer
         run: |
-          mv generated/NV-CAD-*.exe NV-CAD-0.6-alpha-`git rev-parse --short HEAD`-win-x64.exe
+          mv generated/NV-CAD-*.exe NV-CAD-0.7-alpha-`git rev-parse --short HEAD`-win-x64.exe
         shell: bash
 
       - name: Upload artifact
