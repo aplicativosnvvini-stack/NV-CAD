@@ -61,7 +61,8 @@ void LC_ToolbarFactory::initToolBars(){
     for (const char* name : {"FileNew", "FileOpen", "FileSave", "FilePrint", "EditUndo", "EditRedo"}) {
         if (auto* action = m_agm->getActionByName(name)) quick->addAction(action);
     }
-    addToTop(quick);
+    m_appWin->insertToolBar(m_appWin->m_toolOptionsToolbar, quick);
+    m_appWin->insertToolBarBreak(m_appWin->m_toolOptionsToolbar);
     // NV compact ribbon: reuse the original CAD actions, not duplicate commands.
     auto* ribbon = new QToolBar("NV Ribbon", m_appWin);
     ribbon->setObjectName("nv_ribbon");
@@ -75,7 +76,7 @@ void LC_ToolbarFactory::initToolBars(){
         auto* page = new QWidget(tabs);
         auto* layout = new QHBoxLayout(page);
         layout->setContentsMargins(4, 2, 4, 2);
-        layout->setSpacing(6);
+        layout->setSpacing(1);
         tabs->addTab(page, name);
         return layout;
     };
@@ -88,14 +89,15 @@ void LC_ToolbarFactory::initToolBars(){
         vertical->setContentsMargins(5, 1, 5, 1);
         vertical->setSpacing(1);
         auto* buttons = new QHBoxLayout;
-        buttons->setSpacing(2);
+        buttons->setSpacing(0);
         for (const auto& item : items) {
             if (auto* action = m_agm->getActionByName(item.first)) {
                 auto* button = new QToolButton(panel);
                 button->setDefaultAction(action);
                 button->setText(QString::fromLatin1(item.second));
-                button->setIconSize(QSize(18, 18));
-                button->setMinimumHeight(38);
+                button->setIconSize(QSize(26, 26));
+                button->setMinimumHeight(48);
+                button->setMinimumWidth(43);
                 button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
                 button->setAutoRaise(true);
                 buttons->addWidget(button);
@@ -105,13 +107,14 @@ void LC_ToolbarFactory::initToolBars(){
         auto* label = new QLabel(title, panel);
         label->setAlignment(Qt::AlignCenter);
         vertical->addWidget(label);
-        page->addWidget(panel);
+        page->addWidget(panel, 0, Qt::AlignTop);
     };
     auto* home = makePage("Home");
     group(home, "Draw", {{"DrawLine","Line"},{"DrawPolyline","Polyline"},{"DrawCircle","Circle"},{"DrawArc","Arc"},{"DrawLineRectangle","Rectangle"},{"DrawHatch","Hatch"}});
     group(home, "Modify", {{"ModifyMove","Move / Copy"},{"ModifyRotate","Rotate"},{"ModifyTrim","Trim"},{"ModifyOffset","Offset"},{"ModifyMirror","Mirror"},{"ModifyScale","Scale"}});
     group(home, "Annotation", {{"DrawText","Text"},{"DimAligned","Dimension"}});
     group(home, "Layers", {{"LayersAdd","New"},{"LayersEdit","Edit"},{"LayersToggleView","On/Off"},{"LayersToggleLock","Lock"}});
+    group(home, "Block", {{"BlocksInsert","Insert"},{"BlocksCreate","Create"}});
     home->addStretch();
     auto* insert = makePage("Insert");
     group(insert, "Blocks", {{"BlocksInsert","Insert"},{"BlocksCreate","Create"},{"BlocksEdit","Edit"},{"BlocksImport","Import"}});
@@ -123,12 +126,16 @@ void LC_ToolbarFactory::initToolBars(){
     auto* tools = makePage("Modify");
     group(tools, "Edit", {{"ModifyTrim2","Trim Two"},{"ModifyStretch","Stretch"},{"ModifyRound","Fillet"},{"ModifyBevel","Chamfer"},{"ModifyLineJoin","Join"},{"BlocksExplode","Explode"}});
     tools->addStretch();
+    auto* view = makePage("View");
+    group(view, "Navigate", {{"ZoomAuto","Extents"},{"ZoomWindow","Window"},{"ZoomPan","Pan"},{"ZoomPrevious","Previous"}});
+    group(view, "Display", {{"InfoCursorEnable","Info Cursor"}});
+    view->addStretch();
     auto* output = makePage("Output");
     group(output, "Print", {{"FilePrint","Print"},{"FilePrintPreview","Preview"},{"FilePrintPDF","PDF"}});
     output->addStretch();
     ribbon->addWidget(tabs);
-    m_appWin->addToolBarBreak(Qt::TopToolBarArea);
-    addToTop(ribbon);
+    m_appWin->insertToolBar(m_appWin->m_toolOptionsToolbar, ribbon);
+    m_appWin->insertToolBarBreak(ribbon);
     createCustomToolbars();
 }
 
