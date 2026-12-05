@@ -41,15 +41,15 @@ namespace {
     // the icon engine's replaceColor() short-circuits and the SVG renders
     // exactly as authored.
     constexpr const char* DEFAULT_MAIN_LIGHT       = "#000";
-    constexpr const char* DEFAULT_ACCENT           = "#00ff7f";
+    constexpr const char* DEFAULT_ACCENT           = "#71cfff";
     constexpr const char* DEFAULT_BACKGROUND_LIGHT = "#fff";
 
     // Dark-scheme defaults — picked to avoid substring collisions in the
     // engine's naive three-pass QString::replace() at lc_svgiconengine.cpp:368.
     // Main must not contain "#fff" (would be clobbered by the BG pass);
     // Background must not contain "#000" (would be clobbered by the Main pass).
-    constexpr const char* DEFAULT_MAIN_DARK       = "#e6e6e6";
-    constexpr const char* DEFAULT_BACKGROUND_DARK = "#1e1e1e";
+    constexpr const char* DEFAULT_MAIN_DARK       = "#eaf4fc";
+    constexpr const char* DEFAULT_BACKGROUND_DARK = "#35475b";
 
     inline const char* defaultMain() {
         return LC_IconColorsOptions::isDarkColorScheme()
@@ -63,14 +63,8 @@ namespace {
 // fixme - sand - probably it's better to move it so some generic util, as it will be used in several places
 bool LC_IconColorsOptions::isDarkColorScheme() {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-    auto scheme = QGuiApplication::styleHints()->colorScheme();
-    if (scheme != Qt::ColorScheme::Unknown) {
-        return scheme == Qt::ColorScheme::Dark;
-    }
-    // Fall through when Qt can't tell us (some Linux platform themes,
-    // headless builds) — use palette luminance as a fallback.
 #endif
-    return QGuiApplication::palette().color(QPalette::Window).lightnessF() < 0.5;
+    return true; // NV workspace always uses dark chrome.
 }
 
 LC_IconColorsOptions::LC_IconColorsOptions() = default;
