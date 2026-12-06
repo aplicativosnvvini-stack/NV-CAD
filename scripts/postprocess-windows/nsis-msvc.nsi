@@ -52,7 +52,7 @@ SetCompressor /SOLID lzma
 !define APPREG    "Software\NV-CAD\${ARCH_SUFFIX}"
 ;--------------------------------
 ; General - Dynamic output filename with version and architecture
-Name "NV-CAD 0.6 Alpha (${ARCH_SUFFIX})"
+Name "NV-CAD 0.8 Alpha (${ARCH_SUFFIX})"
 OutFile "../../generated/NV-CAD-${SCMREVISION}-Windows-${ARCH_SUFFIX}.exe"
 InstallDir "${INSTALL_DIR}"
 InstallDirRegKey HKLM "${APPREG}" ""
