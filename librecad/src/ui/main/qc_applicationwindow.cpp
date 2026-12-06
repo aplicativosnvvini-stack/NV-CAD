@@ -52,6 +52,8 @@
 #include <QStyleHints>
 #include <QTimer>
 #include <QToolBar>
+#include <QToolButton>
+#include <QCursor>
 #include <QPalette>
 #include <QPainter>
 #include <QPixmap>
@@ -212,16 +214,66 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
             requestDockVisible(command);
             resizeDocks({command}, {65}, Qt::Vertical);
         }
-        if (auto* layers = findChild<QDockWidget*>("layer_dockwidget")) {
-            requestDockVisible(layers);
-            addDockWidget(Qt::LeftDockWidgetArea, layers);
-            resizeDocks({layers}, {230}, Qt::Horizontal);
-            if (auto* props = findChild<QDockWidget*>("property_sheet")) {
-                addDockWidget(Qt::LeftDockWidgetArea, props);
-                tabifyDockWidget(layers, props);
-                requestDockVisible(props);
-                props->raise();
+        // Keep legacy widgets alive for the engine, but remove their visual clutter.
+        for (auto* toolbar : findChildren<QToolBar*>()) {
+            if (toolBarArea(toolbar) == Qt::BottomToolBarArea) toolbar->hide();
+        }
+        for (QWidget* widget : {static_cast<QWidget*>(m_coordinateWidget),
+             static_cast<QWidget*>(m_relativeZeroCoordinatesWidget), static_cast<QWidget*>(m_mouseWidget),
+             static_cast<QWidget*>(m_selectionWidget), static_cast<QWidget*>(m_activeLayerNameWidget),
+             static_cast<QWidget*>(m_gridStatusWidget), static_cast<QWidget*>(m_ucsStateWidget),
+             static_cast<QWidget*>(m_anglesBasisWidget)}) {
+            if (widget) widget->hide();
+        }
+        statusBar()->setMinimumHeight(24);
+        statusBar()->setMaximumHeight(28);
+        statusBar()->setSizeGripEnabled(false);
+        for (const char* name : {"ViewGrid", "SnapGrid", "RestrictOrthogonal", "RestrictNothing",
+                                 "SnapEnd", "SnapMiddle", "SnapCenter", "SnapIntersection", "SnapFree"}) {
+            if (auto* action = getAction(name)) {
+                auto* button = new QToolButton(statusBar());
+                button->setDefaultAction(action);
+                button->setAutoRaise(true);
+                button->setIconSize(QSize(16, 16));
+                statusBar()->addPermanentWidget(button);
             }
+        }
+        auto* rail = new QToolBar("NV Palettes", this);
+        rail->setObjectName("nv_palette_rail");
+        rail->setMovable(false);
+        rail->setFloatable(false);
+        rail->setAllowedAreas(Qt::LeftToolBarArea | Qt::RightToolBarArea);
+        addToolBar(Qt::LeftToolBarArea, rail);
+        for (const auto& id : {"layer_dockwidget", "property_sheet"}) {
+            auto* dock = findChild<QDockWidget*>(id);
+            if (!dock) continue;
+            addDockWidget(Qt::LeftDockWidgetArea, dock);
+            dock->hide();
+            auto* tab = new QToolButton(rail);
+            tab->setText(dock->windowTitle());
+            tab->setToolButtonStyle(Qt::ToolButtonTextOnly);
+            tab->setToolTip("Hover to open; click to pin or unpin");
+            tab->setCheckable(true);
+            rail->addWidget(tab);
+            auto* timer = new QTimer(tab);
+            timer->setInterval(120);
+            connect(timer, &QTimer::timeout, this, [this, dock, tab] {
+                if (dock->isFloating() || tab->isChecked() || QApplication::activePopupWidget()) return;
+                const QPoint pos = QCursor::pos();
+                const bool overTab = tab->rect().contains(tab->mapFromGlobal(pos));
+                const bool overDock = dock->isVisible() && dock->rect().contains(dock->mapFromGlobal(pos));
+                if (overTab && !dock->isVisible()) {
+                    requestDockVisible(dock);
+                    dock->raise();
+                    resizeDocks({dock}, {245}, Qt::Horizontal);
+                } else if (!overTab && !overDock && dock->isVisible()) {
+                    dock->hide();
+                }
+            });
+            connect(tab, &QToolButton::toggled, this, [this, dock](bool pinned) {
+                if (pinned) { requestDockVisible(dock); dock->raise(); resizeDocks({dock}, {245}, Qt::Horizontal); }
+            });
+            timer->start();
         }
     });
 
