@@ -72,49 +72,56 @@ void LC_MenuFactoryMain::doCreateMenus(QMenuBar* menuBar, const bool firstCreati
         createEditMenu(menuBar, topMenuMenus);
         createViewMenu(menuBar, topMenuMenus);
         createPluginsMenu(menuBar, topMenuMenus);
-        if (m_menuOptions.expandToolsMenu) {
-            const auto select = menu(tr("&Select"), "select", menuBar);
-            select->addActions(m_actionFactory->selectActions);
-            select->addAction(m_actionGroupManager->getActionByName("SelectionModeToggle"));
-            topMenuMenus << select;
-        }
-        createToolsMenu(menuBar, topMenuMenus);
         createWorkspaceMenu(menuBar, topMenuMenus);
         prepareWorkspaceMenuComponents();
         createHelpMenu(menuBar, topMenuMenus);
     }
-    else {
-        // we re-add previously created menus into the menu bar.
-        // we can't recreate them fully, as recent files menu should survive the menu update, as it referenced by RS_RecentFiles instance.
-        topMenuMenus << m_menusHolder->m_menuFile;
-        topMenuMenus << m_menusHolder->m_menuSettings;
-        topMenuMenus << m_menusHolder->m_menuEdit;
-        topMenuMenus << m_menusHolder->m_menuView;
-        topMenuMenus << m_menusHolder->m_menuPlugins;
-        if (m_menuOptions.expandToolsMenu) {
-            const auto select = menu(tr("&Select"), "select", menuBar);
-            select->addActions(m_actionFactory->selectActions);
-            select->addAction(m_actionGroupManager->getActionByName("SelectionModeToggle"));
-            topMenuMenus << select;
-            // fixme - sand - icons - potentially this may lead to the waste if menus are switched often (which is hardly the case but still).
-            // this is due to the fact that menubar.clear() does not delete original actions/sub menus, but just removes them from the list.
-            // From the other side, as menubar is the owner for them, they will be deleted as menu bar will be deleted.
-            // potentially, we should create all menus just once.
-            createToolsMenuExpanded(menuBar, topMenuMenus);
+    auto add = [&](QMenu* m, std::initializer_list<const char*> names) {
+        for (auto name : names) {
+            if (!*name) m->addSeparator();
+            else if (auto* a = m_actionGroupManager->getActionByName(name)) m->addAction(a);
         }
-        else {
-            if (m_menusHolder->m_menuToolsCombined == nullptr) {
-                createToolsMenuCombined(menuBar, topMenuMenus);
-            }
-            else {
-                topMenuMenus << topMenuMenus;
-            }
-        }
-        topMenuMenus << m_menusHolder->m_menuWorkspace;
-        topMenuMenus << m_menusHolder->m_menuHelp;
-    }
-
-    for (const auto m : std::as_const(topMenuMenus)) {
+    };
+    auto make = [&](const QString& title) { return new QMenu(title, menuBar); };
+    auto sub = [&](QMenu* parent, const QString& title, const QList<QAction*>& actions) {
+        auto* m = parent->addMenu(title); m->addActions(actions);
+    };
+    auto* insert = make("&Insert");
+    add(insert, {"BlocksInsert","BlocksImport","DrawImage"});
+    auto* format = make("F&ormat");
+    add(format, {"LayersAdd","LayersEdit","LayersToggleView","LayersToggleLock","","OptionsDrawing","OptionsGeneral"});
+    format->addMenu(m_menusHolder->m_menuSettings);
+    auto* tools = make("&Tools");
+    sub(tools,"Inquiry",m_actionFactory->infoActions);
+    sub(tools,"Selection",m_actionFactory->selectActions);
+    sub(tools,"Draw Order",m_actionFactory->orderActions);
+    add(tools, {"InfoCursorEnable","UCSCreate","UCSSetWCS"});
+    tools->addMenu(m_menusHolder->m_menuWorkspace);
+    auto* draw = make("&Draw");
+    add(draw, {"DrawLine","DrawPolyline","DrawLineRectangle"});
+    sub(draw,"Line Options",m_actionFactory->lineActions);
+    sub(draw,"Arc",m_actionFactory->curveActions);
+    sub(draw,"Circle",m_actionFactory->circleActions);
+    sub(draw,"Spline",m_actionFactory->splineActions);
+    sub(draw,"Ellipse",m_actionFactory->ellipseActions);
+    sub(draw,"Point",m_actionFactory->pointActions);
+    sub(draw,"Polygon",m_actionFactory->shapeActions);
+    add(draw, {"DrawHatch","DrawText","DrawMText"});
+    auto* dim = make("&Dimension");
+    add(dim, {"DimLinear","DimAligned","DimArc","DimOrdinate","","DimRadial","DimDiametric","DimAngular","","DimBaseline","DimContinue","DrawLineMiddle","DrawCross","","DimLeader","DimModify","DimRegenerate"});
+    auto* modify = make("&Modify");
+    add(modify, {"ModifyEntity","ModifyAttributes","","ModifyDelete","ModifyMove","ModifyMirror","ModifyOffset","","ModifyRotate","ModifyScale","ModifyStretch","ModifyTrimAmount","","ModifyTrim","ModifyTrim2","ModifyBreakDivide","ModifyLineJoin","ModifyBevel","ModifyRound","BlocksExplode"});
+    sub(modify,"Additional Tools",m_actionFactory->modifyActions);
+    sub(modify,"Polyline",m_actionFactory->polylineActions);
+    auto* express = make("E&xpress");
+    sub(express,"Inquiry",m_actionFactory->infoActions);
+    sub(express,"Selection Tools",m_actionFactory->selectActions);
+    sub(express,"Draw",m_actionFactory->otherDrawingActions);
+    auto* window = make("&Window");
+    add(window, {"FileClose","FileCloseAll","Fullscreen"});
+    window->addMenu(m_menusHolder->m_menuWorkspace);
+    m_menusHolder->m_menuPlugins->setTitle("APP+");
+    for (auto* m : {m_menusHolder->m_menuFile,m_menusHolder->m_menuEdit,m_menusHolder->m_menuView,insert,format,tools,draw,dim,modify,express,window,m_menusHolder->m_menuHelp,m_menusHolder->m_menuPlugins}) {
         menuBar->addMenu(m);
     }
 }
