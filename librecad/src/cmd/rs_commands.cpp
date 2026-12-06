@@ -250,6 +250,43 @@ RS_Commands::RS_Commands() {
         }
     }
 
+    // NV compatibility: aliases use existing, verified CAD action types.
+    // Deliberately do not alias COPY to clipboard copy or EXTEND to TRIM.
+    const std::pair<const char*, RS2::ActionType> nvCommands[] = {
+        {"line", RS2::ActionDrawLine}, {"pline", RS2::ActionDrawPolyline},
+        {"rectang", RS2::ActionDrawLineRectangle},
+        {"move", RS2::ActionModifyMove}, {"rotate", RS2::ActionModifyRotate},
+        {"scale", RS2::ActionModifyScale}, {"mirror", RS2::ActionModifyMirror},
+        {"offset", RS2::ActionModifyOffset}, {"trim", RS2::ActionModifyTrim},
+        {"stretch", RS2::ActionModifyStretch}, {"lengthen", RS2::ActionModifyTrimAmount},
+        {"chamfer", RS2::ActionModifyBevel}, {"fillet", RS2::ActionModifyRound},
+        {"erase", RS2::ActionModifyDelete}, {"join", RS2::ActionModifyLineJoin},
+        {"break", RS2::ActionModifyBreakDivide}, {"explode", RS2::ActionBlocksExplode},
+        {"dist", RS2::ActionInfoDistPoint2Point}, {"area", RS2::ActionInfoArea},
+        {"regen", RS2::ActionZoomRedraw}, {"dimlinear", RS2::ActionDimLinear},
+        {"dimaligned", RS2::ActionDimAligned}, {"dimradius", RS2::ActionDimRadial},
+        {"dimdiameter", RS2::ActionDimDiametric}, {"dimangular", RS2::ActionDimAngular}
+    };
+    for (const auto& [name, action] : nvCommands)
+        m_mainCommands[QString::fromLatin1(name)] = action;
+    const std::pair<const char*, RS2::ActionType> nvAliases[] = {
+        {"l", RS2::ActionDrawLine}, {"pl", RS2::ActionDrawPolyline},
+        {"rec", RS2::ActionDrawLineRectangle}, {"m", RS2::ActionModifyMove},
+        {"ro", RS2::ActionModifyRotate}, {"sc", RS2::ActionModifyScale},
+        {"mi", RS2::ActionModifyMirror}, {"o", RS2::ActionModifyOffset},
+        {"tr", RS2::ActionModifyTrim}, {"s", RS2::ActionModifyStretch},
+        {"cha", RS2::ActionModifyBevel}, {"f", RS2::ActionModifyRound},
+        {"e", RS2::ActionModifyDelete}, {"j", RS2::ActionModifyLineJoin},
+        {"br", RS2::ActionModifyBreakDivide}, {"x", RS2::ActionBlocksExplode},
+        {"di", RS2::ActionInfoDistPoint2Point}, {"aa", RS2::ActionInfoArea},
+        {"re", RS2::ActionZoomRedraw}
+    };
+    for (const auto& [name, action] : nvAliases) {
+        const QString key = QString::fromLatin1(name);
+        m_mainCommands.erase(key);
+        m_shortCommands[key] = action;
+    }
+
     // ensure action to command mapping is consistent
     for(const auto& [command, action]: m_mainCommands) {
         m_actionToCommand[action] = command;
