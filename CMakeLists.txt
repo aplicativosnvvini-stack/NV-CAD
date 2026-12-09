@@ -9,3 +9,6 @@ enable_testing()
 add_executable(geometry_test tests/geometry.cpp)
 target_include_directories(geometry_test PRIVATE src)
 add_test(NAME geometry COMMAND geometry_test)
+
+add_test(NAME command_sequences COMMAND NVCAD --test-commands)
+set_tests_properties(command_sequences PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
