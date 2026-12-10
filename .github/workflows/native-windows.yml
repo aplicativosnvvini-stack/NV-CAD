@@ -20,7 +20,8 @@ jobs:
           New-Item -ItemType Directory -Force package
           Copy-Item build/Release/NVCAD.exe package/
           windeployqt --release package/NVCAD.exe
+          Copy-Item Install-LibreDWG.ps1,FILE-COMPATIBILITY.md package/
       - uses: actions/upload-artifact@v4
         with:
-          name: NV-CAD-2.2-dev-win64
+          name: NV-CAD-2.3-dev-win64
           path: package/
