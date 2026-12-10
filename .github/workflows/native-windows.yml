@@ -22,5 +22,5 @@ jobs:
           windeployqt --release package/NVCAD.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: NV-CAD-2.0-dev-win64
+          name: NV-CAD-2.1-dev-win64
           path: package/
