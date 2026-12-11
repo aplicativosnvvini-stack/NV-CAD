@@ -21,6 +21,12 @@ jobs:
           Copy-Item build/Release/NVCAD.exe package/
           windeployqt --release package/NVCAD.exe
           Copy-Item FILE-COMPATIBILITY.md package/
+      - name: Test recovery snapshot and close guard
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $p = Start-Process -FilePath (Resolve-Path package/NVCAD.exe).Path -ArgumentList '--test-recovery' -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { throw "Recovery test failed (exit $($p.ExitCode))" }
       - name: Bundle LibreDWG and test DWG read and write
         shell: pwsh
         run: ./Bundle-LibreDWG.ps1 -Package package
