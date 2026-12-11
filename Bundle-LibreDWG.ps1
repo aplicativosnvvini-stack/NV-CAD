@@ -46,3 +46,9 @@ $env:QT_QPA_PLATFORM = 'offscreen'
 $p = Start-Process -FilePath (Join-Path $Package 'NVCAD.exe') -ArgumentList @('--test-dwg', ('"' + $testPath + '"')) -Wait -PassThru -NoNewWindow
 if ($p.ExitCode -ne 0) { throw "NV-CAD bundled DWG integration failed (exit $($p.ExitCode))" }
 Write-Host 'Bundled DWG converter and real DWG import smoke test passed.'
+
+$writer = Get-ChildItem $target -Recurse -File -Filter dxf2dwg.exe | Select-Object -First 1
+if (-not $writer) { throw 'dxf2dwg.exe missing from bundled archive' }
+$p = Start-Process -FilePath (Join-Path $Package 'NVCAD.exe') -ArgumentList '--test-dwg-save' -Wait -PassThru -NoNewWindow
+if ($p.ExitCode -ne 0) { throw "NV-CAD DWG save and geometry round-trip failed (exit $($p.ExitCode))" }
+Write-Host 'DWG save and geometry round-trip passed.'

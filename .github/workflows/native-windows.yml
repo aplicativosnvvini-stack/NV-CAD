@@ -21,10 +21,10 @@ jobs:
           Copy-Item build/Release/NVCAD.exe package/
           windeployqt --release package/NVCAD.exe
           Copy-Item FILE-COMPATIBILITY.md package/
-      - name: Bundle LibreDWG and test real DWG import
+      - name: Bundle LibreDWG and test DWG read and write
         shell: pwsh
         run: ./Bundle-LibreDWG.ps1 -Package package
       - uses: actions/upload-artifact@v4
         with:
-          name: NV-CAD-2.4-dev-win64
+          name: NV-CAD-2.5-dev-win64
           path: package/
