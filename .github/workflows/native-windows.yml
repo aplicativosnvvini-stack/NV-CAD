@@ -27,9 +27,24 @@ jobs:
           $env:QT_QPA_PLATFORM = 'offscreen'
           $p = Start-Process -FilePath (Resolve-Path package/NVCAD.exe).Path -ArgumentList '--test-recovery' -Wait -PassThru -NoNewWindow
           if ($p.ExitCode -ne 0) { throw "Recovery test failed (exit $($p.ExitCode))" }
-      - name: Bundle LibreDWG and test DWG read and write
+      - name: Bundle LibreDWG and test DWG import
         shell: pwsh
-        run: ./Bundle-LibreDWG.ps1 -Package package
+        run: ./Bundle-LibreDWG.ps1 -Package package -ImportOnly
+      - name: Prepare safe preview (DWG writing disabled)
+        shell: pwsh
+        run: |
+          Set-Content package/PREVIEW-NO-DWG-WRITE.txt 'Preview: DWG import works; DWG writing is disabled pending validation. Save NVCAD or DXF.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NV-CAD-2.5-preview-win64
+          path: package/
+      - name: Validate DWG write before full release
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $p = Start-Process -FilePath (Resolve-Path package/NVCAD.exe).Path -ArgumentList '--test-dwg-save' -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { if (Test-Path dwg-save-error.txt) { Get-Content dwg-save-error.txt }; throw "DWG write test failed (exit $($p.ExitCode))" }
+          Remove-Item package/PREVIEW-NO-DWG-WRITE.txt
       - uses: actions/upload-artifact@v4
         with:
           name: NV-CAD-2.5-dev-win64
