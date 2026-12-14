@@ -43,9 +43,29 @@ jobs:
         run: |
           $env:QT_QPA_PLATFORM = 'offscreen'
           $p = Start-Process -FilePath (Resolve-Path package/NVCAD.exe).Path -ArgumentList '--test-dwg-save' -Wait -PassThru -NoNewWindow
-          if ($p.ExitCode -ne 0) { if (Test-Path dwg-save-error.txt) { Get-Content dwg-save-error.txt }; throw "DWG write test failed (exit $($p.ExitCode))" }
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path dwg-save-error.txt) { Get-Content dwg-save-error.txt }
+            if (Test-Path dwg-diagnostics/01-dxf2dwg.log) { Get-Content dwg-diagnostics/01-dxf2dwg.log -Tail 60 }
+            if (Test-Path dwg-diagnostics/02-dwg2dxf.log) { Get-Content dwg-diagnostics/02-dwg2dxf.log -Tail 60 }
+            if (Test-Path dwg-diagnostics/03-reopened.dxf) { Write-Host 'Reopened DXF sections:'; Select-String -Path dwg-diagnostics/03-reopened.dxf -Pattern '^\s*(SECTION|ENTITIES|ENDSEC|EOF)\s*
           Remove-Item package/PREVIEW-NO-DWG-WRITE.txt
       - uses: actions/upload-artifact@v4
         with:
           name: NV-CAD-2.5-dev-win64
           path: package/
+ | Select-Object -First 50 }
+            throw "DWG write test failed (exit $($p.ExitCode))"
+          }
+          Remove-Item package/PREVIEW-NO-DWG-WRITE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NV-CAD-2.5-dev-win64
+          path: package/
+      - name: Retain synthetic DWG round-trip diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NV-CAD-DWG-diagnostics
+          path: dwg-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 7
