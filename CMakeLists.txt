@@ -10,5 +10,12 @@ add_executable(geometry_test tests/geometry.cpp)
 target_include_directories(geometry_test PRIVATE src)
 add_test(NAME geometry COMMAND geometry_test)
 
-add_test(NAME command_sequences COMMAND NVCAD --test-commands)
+# Preserve the command test and expose its numbered failure code on Windows.
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/run_command_test.cmake" [=[
+execute_process(COMMAND "${NVCAD_EXE}" --test-commands RESULT_VARIABLE result)
+if(NOT "${result}" STREQUAL "0")
+  message(FATAL_ERROR "NV-CAD command_sequences failed: exit code ${result}")
+endif()
+]=])
+add_test(NAME command_sequences COMMAND "${CMAKE_COMMAND}" "-DNVCAD_EXE=$<TARGET_FILE:NVCAD>" -P "${CMAKE_CURRENT_BINARY_DIR}/run_command_test.cmake")
 set_tests_properties(command_sequences PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
