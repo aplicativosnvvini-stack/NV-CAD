@@ -21,6 +21,7 @@ jobs:
           Copy-Item build/Release/NVCAD.exe package/
           windeployqt --release package/NVCAD.exe
           Copy-Item FILE-COMPATIBILITY.md package/
+          Set-Content package/BUILD-INFO.txt "NV-CAD 2.6 | Build $env:GITHUB_RUN_NUMBER | Attempt $env:GITHUB_RUN_ATTEMPT | Commit $env:GITHUB_SHA"
       - name: Test recovery snapshot and close guard
         shell: pwsh
         run: |
@@ -36,7 +37,7 @@ jobs:
           Set-Content package/PREVIEW-NO-DWG-WRITE.txt 'Preview: DWG import works; DWG writing is disabled pending validation. Save NVCAD or DXF.'
       - uses: actions/upload-artifact@v4
         with:
-          name: NV-CAD-2.5-preview-win64
+          name: NV-CAD-2.6-Build-${{ github.run_number }}-preview-win64
           path: package/
       - name: Validate DWG write before full release
         shell: pwsh
@@ -56,13 +57,13 @@ jobs:
           Remove-Item package/PREVIEW-NO-DWG-WRITE.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: NV-CAD-2.5-dev-win64
+          name: NV-CAD-2.6-Build-${{ github.run_number }}-win64
           path: package/
       - name: Retain synthetic DWG round-trip diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NV-CAD-DWG-diagnostics
+          name: NV-CAD-Build-${{ github.run_number }}-DWG-diagnostics
           path: dwg-diagnostics/
           if-no-files-found: ignore
           retention-days: 7
