@@ -19,3 +19,12 @@ endif()
 ]=])
 add_test(NAME command_sequences COMMAND "${CMAKE_COMMAND}" "-DNVCAD_EXE=$<TARGET_FILE:NVCAD>" -P "${CMAKE_CURRENT_BINARY_DIR}/run_command_test.cmake")
 set_tests_properties(command_sequences PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/run_lisp_test.cmake" [=[
+execute_process(COMMAND "${NVCAD_EXE}" --test-lisp RESULT_VARIABLE result)
+if(NOT "${result}" STREQUAL "0")
+  message(FATAL_ERROR "NV-CAD lisp_integration failed: exit code ${result}")
+endif()
+]=])
+add_test(NAME lisp_integration COMMAND "${CMAKE_COMMAND}" "-DNVCAD_EXE=$<TARGET_FILE:NVCAD>" -P "${CMAKE_CURRENT_BINARY_DIR}/run_lisp_test.cmake")
+set_tests_properties(lisp_integration PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
