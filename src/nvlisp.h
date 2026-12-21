@@ -12,7 +12,7 @@
 #include <algorithm>
 namespace nvlisp {
 struct Value {
- enum Kind {Nil, Number, String, Symbol, List, Pair, EntityRef, Selection} kind=Nil;
+ enum Kind {Nil, Number, String, Symbol, List, Pair, EntityRef, Selection, Object} kind=Nil;
  double number=0; std::string text; std::vector<Value> items;
  static Value num(double n){if(!std::isfinite(n))throw std::runtime_error("Nonfinite number");Value v;v.kind=Number;v.number=n;return v;}
  static Value str(std::string s,Kind k=String){Value v;v.kind=k;v.text=std::move(s);return v;}
@@ -25,7 +25,7 @@ struct Value {
  bool truth()const{return kind!=Nil;}
  double numeric()const{if(kind!=Number)throw std::runtime_error("Number expected");return number;}
  std::string string()const{if(kind!=String)throw std::runtime_error("String expected");return text;}
- std::string repr()const{if(kind==Nil)return "nil";if(kind==Number){std::ostringstream s;s<<std::setprecision(15)<<number;return s.str();}if(kind==String||kind==Symbol)return text;if(kind==EntityRef)return "<Entity "+text+">";if(kind==Selection)return "<Selection "+std::to_string(items.size())+">";if(kind==Pair)return "("+items[0].repr()+" . "+items[1].repr()+")";std::string r="(";for(auto& x:items){if(r.size()>1)r+=' ';r+=x.repr();}return r+")";}
+ std::string repr()const{if(kind==Nil)return "nil";if(kind==Number){std::ostringstream s;s<<std::setprecision(15)<<number;return s.str();}if(kind==String||kind==Symbol)return text;if(kind==EntityRef)return "<Entity "+text+">";if(kind==Object)return "<NV-CAD object "+text+">";if(kind==Selection)return "<Selection "+std::to_string(items.size())+">";if(kind==Pair)return "("+items[0].repr()+" . "+items[1].repr()+")";std::string r="(";for(auto& x:items){if(r.size()>1)r+=' ';r+=x.repr();}return r+")";}
 };
 using V=Value;using Args=std::vector<V>;
 inline std::string upper(std::string s){for(auto& c:s)c=char(std::toupper(static_cast<unsigned char>(c)));return s;}
