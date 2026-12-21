@@ -12,7 +12,7 @@
 #include <algorithm>
 namespace nvlisp {
 struct Value {
- enum Kind {Nil, Number, String, Symbol, List, Pair, EntityRef, Selection, Object} kind=Nil;
+ enum Kind {Nil, Number, String, Symbol, List, Pair, EntityRef, Selection, Object, SafeArray, Variant} kind=Nil;
  double number=0; std::string text; std::vector<Value> items;
  static Value num(double n){if(!std::isfinite(n))throw std::runtime_error("Nonfinite number");Value v;v.kind=Number;v.number=n;return v;}
  static Value str(std::string s,Kind k=String){Value v;v.kind=k;v.text=std::move(s);return v;}
@@ -25,7 +25,7 @@ struct Value {
  bool truth()const{return kind!=Nil;}
  double numeric()const{if(kind!=Number)throw std::runtime_error("Number expected");return number;}
  std::string string()const{if(kind!=String)throw std::runtime_error("String expected");return text;}
- std::string repr()const{if(kind==Nil)return "nil";if(kind==Number){std::ostringstream s;s<<std::setprecision(15)<<number;return s.str();}if(kind==String||kind==Symbol)return text;if(kind==EntityRef)return "<Entity "+text+">";if(kind==Object)return "<NV-CAD object "+text+">";if(kind==Selection)return "<Selection "+std::to_string(items.size())+">";if(kind==Pair)return "("+items[0].repr()+" . "+items[1].repr()+")";std::string r="(";for(auto& x:items){if(r.size()>1)r+=' ';r+=x.repr();}return r+")";}
+ std::string repr()const{if(kind==Nil)return "nil";if(kind==Number){std::ostringstream s;s<<std::setprecision(15)<<number;return s.str();}if(kind==String||kind==Symbol)return text;if(kind==EntityRef)return "<Entity "+text+">";if(kind==Object)return "<NV-CAD object "+text+">";if(kind==SafeArray)return "<SafeArray>";if(kind==Variant)return "<Variant>";if(kind==Selection)return "<Selection "+std::to_string(items.size())+">";if(kind==Pair)return "("+items[0].repr()+" . "+items[1].repr()+")";std::string r="(";for(auto& x:items){if(r.size()>1)r+=' ';r+=x.repr();}return r+")";}
 };
 using V=Value;using Args=std::vector<V>;
 inline std::string upper(std::string s){for(auto& c:s)c=char(std::toupper(static_cast<unsigned char>(c)));return s;}
@@ -39,7 +39,7 @@ class Engine {
  struct Function{Args params,body;};std::map<std::string,V> vars;std::map<std::string,Function> funcs;std::vector<std::map<std::string,V>> frames;int steps=0,depth=0;
  static void need(bool ok,const std::string& msg){if(!ok)throw std::runtime_error(msg);}
  static V yes(bool b){return b?V::str("T",V::Symbol):V{};}
- V lookup(const std::string& s){if(s=="T")return yes(true);if(s=="PI")return V::num(3.14159265358979323846);for(auto i=frames.rbegin();i!=frames.rend();++i){auto j=i->find(s);if(j!=i->end())return j->second;}auto j=vars.find(s);return j==vars.end()?V{}:j->second;}
+ V lookup(const std::string& s){if(s=="T")return yes(true);if(s=="PI")return V::num(3.14159265358979323846);static const std::map<std::string,int> constants{{"VLAX-VBEMPTY",0},{"VLAX-VBNULL",1},{"VLAX-VBINTEGER",2},{"VLAX-VBLONG",3},{"VLAX-VBSINGLE",4},{"VLAX-VBDOUBLE",5},{"VLAX-VBSTRING",8},{"VLAX-VBOBJECT",9},{"VLAX-VBBOOLEAN",11},{"VLAX-VBVARIANT",12},{"VLAX-VBARRAY",8192}};auto k=constants.find(s);if(k!=constants.end())return V::num(k->second);if(s==":VLAX-TRUE")return V::str("T",V::Symbol);if(s==":VLAX-FALSE")return {};for(auto i=frames.rbegin();i!=frames.rend();++i){auto j=i->find(s);if(j!=i->end())return j->second;}auto j=vars.find(s);return j==vars.end()?V{}:j->second;}
  void assign(const std::string& s,V v){for(auto i=frames.rbegin();i!=frames.rend();++i){auto j=i->find(s);if(j!=i->end()){j->second=std::move(v);return;}}vars[s]=std::move(v);}
  V seq(const Args& a,size_t from=0){V r;for(size_t i=from;i<a.size();++i)r=eval(a[i]);return r;}
  V call(const std::string& op,const Args& a){auto f=funcs.find(op);if(f!=funcs.end()){Function fn=f->second;std::map<std::string,V> frame;size_t i=0;bool local=false;for(auto& p:fn.params){if(p.text=="/"){local=true;continue;}if(local)frame[p.text]={};else{need(i<a.size(),"Too few arguments: "+op);frame[p.text]=a[i++];}}need(i==a.size(),"Too many arguments: "+op);frames.push_back(std::move(frame));try{auto r=seq(fn.body);frames.pop_back();return r;}catch(...){frames.pop_back();throw;}}
