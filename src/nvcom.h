@@ -11,6 +11,16 @@
 #endif
 #include <windows.h>
 #include <oleauto.h>
+// Keep legacy Win32 memory-model macros out of CAD geometry code.
+#ifdef near
+#undef near
+#endif
+#ifdef far
+#undef far
+#endif
+#ifdef small
+#undef small
+#endif
 #endif
 namespace nvcom {
 using V=nvlisp::V;using Args=nvlisp::Args;
