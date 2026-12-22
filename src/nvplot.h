@@ -62,7 +62,7 @@ class Preview:public QWidget{
  const Canvas&cv;public:Config cfg;bool picking=false;QRubberBand*band=nullptr;QPoint first;std::function<void(QRectF)> chosen;
  Preview(const Canvas&c,QWidget*parent=nullptr):QWidget(parent),cv(c){setMinimumSize(320,300);band=new QRubberBand(QRubberBand::Rectangle,this);}
  QRectF page()const{QSizeF s=cfg.paper;s.scale(QSizeF(width()-24,height()-24),Qt::KeepAspectRatio);return QRectF((width()-s.width())/2,(height()-s.height())/2,s.width(),s.height());}
- void paintEvent(QPaintEvent*)override{QPainter p(this);p.fillRect(rect(),QColor("#373d46"));p.setRenderHint(QPainter::Antialiasing);render(p,cv,cfg,page(),!picking);}
+ void paintEvent(QPaintEvent*)override{QPainter p(this);p.fillRect(rect(),QColor("#373d46"));p.setRenderHint(QPainter::Antialiasing);nvplot::render(p,cv,cfg,page(),!picking);}
  void mousePressEvent(QMouseEvent*e)override{if(picking&&e->button()==Qt::LeftButton){first=e->position().toPoint();band->setGeometry(QRect(first,QSize()));band->show();}}
  void mouseMoveEvent(QMouseEvent*e)override{if(picking&&band->isVisible())band->setGeometry(QRect(first,e->position().toPoint()).normalized());}
  void mouseReleaseEvent(QMouseEvent*e)override{if(!picking||!band->isVisible())return;band->hide();QRectF box=QRectF(QRect(first,e->position().toPoint()).normalized()).intersected(page());if(box.width()<3||box.height()<3)return;auto m=plan(cv,cfg);auto t=page();auto toWorld=[&](QPointF pt){QPointF mm((pt.x()-t.x())*cfg.paper.width()/t.width(),(pt.y()-t.y())*cfg.paper.height()/t.height());return QPointF(m.source.left()+(mm.x()-m.target.left())/m.scale,m.source.bottom()-(mm.y()-m.target.top())/m.scale);};if(chosen)chosen(QRectF(toWorld(box.topLeft()),toWorld(box.bottomRight())).normalized());}
