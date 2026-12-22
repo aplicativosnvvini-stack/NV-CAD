@@ -13,6 +13,28 @@
 #include "nvcui.h"
 #include "nvcom.h"
 using nv::Point;
+// CUI menu macros use semicolons as Enter and ^P as an echo toggle.
+// Only complete Lisp forms are translated; interactive macro syntax is not executed.
+static QString cuiLispSource(const QString& macro){
+ QStringList forms;int i=0;const int n=macro.size();
+ while(i<n){
+  QChar ch=macro[i];
+  if(ch.isSpace()||ch==';'){++i;continue;}
+  if(ch=='^'&&i+1<n){QChar code=macro[i+1].toUpper();if(code=='P'||(code=='C'&&forms.isEmpty())){i+=2;continue;}}
+  if(ch!='(')return {};
+  const int start=i;int depth=0;bool quoted=false,escaped=false;
+  for(;i<n;++i){ch=macro[i];
+   if(quoted){if(escaped)escaped=false;else if(ch=='\\')escaped=true;else if(ch=='"')quoted=false;continue;}
+   if(ch=='"'){quoted=true;continue;}
+   if(ch==';'||ch=='^'||ch=='\\')return {};
+   if(ch=='(')++depth;
+   else if(ch==')'&&--depth==0){++i;break;}
+  }
+  if(depth!=0||quoted||escaped)return {};
+  forms<<macro.mid(start,i-start);
+ }
+ return forms.join('\n');
+}
 struct Entity {QString type;std::vector<Point> p;double radius=0;QString text;bool closed=false;std::vector<double> bulges; double z=0; QString layer="0";std::vector<double> zs;QColor ownColor;double textHeight=1,textAngle=0;double globalWidth=0;QString ownLinetype;double ownWeight=-1;int ownTransparency=-1;double linetypeScale=1;};
 struct Layer {QColor color=Qt::white;bool on=true,frozen=false,locked=false;QString linetype="Continuous";double weight=0;int transparency=0;bool plot=true;};
 class MainWindow:public QMainWindow{public:std::function<bool()> allowClose;protected:void closeEvent(QCloseEvent* e)override{if(allowClose&&!allowClose()){e->ignore();return;}QMainWindow::closeEvent(e);}};
@@ -141,8 +163,8 @@ public:
    require(a.size()>=1&&a.size()<=(op=="LOAD"?2u:1u),"Invalid file arguments");QString request=lispName(a[0].string());QStringList candidates;QStringList variants{request};if(op=="LOAD"&&QFileInfo(request).suffix().isEmpty())variants={request+".lsp",request+".fas",request+".vlx"};for(auto v:variants){if(QFileInfo(v).isAbsolute())candidates<<v;else{if(!lispDirectory.isEmpty())candidates<<QDir(lispDirectory).filePath(v);for(auto file:lispFiles)candidates<<QDir(QFileInfo(file).absolutePath()).filePath(v);}}
    QString found;for(auto p:candidates)if(QFileInfo(p).isFile()){found=QFileInfo(p).canonicalFilePath();break;}
    if(op=="FINDFILE")return found.isEmpty()?V{}:V::str(found.toStdString());
-   if(found.isEmpty()){if(a.size()==2)return a[1];throw std::runtime_error("LISP dependency not found in the loaded application folders");}
-   require(QFileInfo(found).suffix().compare("lsp",Qt::CaseInsensitive)==0,"Compiled FAS/VLX runtime is unavailable; authorized LSP source required");QFile f(found);require(f.open(QIODevice::ReadOnly)&&f.size()<=1024*1024,"Cannot read LISP dependency");auto bytes=f.readAll();if(bytes.startsWith("\xef\xbb\xbf"))bytes.remove(0,3);QString source=QString::fromUtf8(bytes);if(source.contains(QChar::ReplacementCharacter))source=QString::fromLatin1(bytes);QScopedValueRollback<QString> directory(lispDirectory,QFileInfo(found).absolutePath());auto value=lisp.nested(source.toStdString(),{});if(!lispFiles.contains(found))lispFiles<<found;return value;
+   if(found.isEmpty()){if(a.size()==2)return a[1];throw std::runtime_error(("LISP dependency not found: "+request).toStdString());}
+   if(QFileInfo(found).suffix().compare("lsp",Qt::CaseInsensitive)!=0)throw std::runtime_error(("Compiled application found: "+QFileInfo(found).fileName()+"; compatible FAS/VLX runtime not available. Authorized LSP source or vendor runtime required.").toStdString());QFile f(found);require(f.open(QIODevice::ReadOnly)&&f.size()<=1024*1024,"Cannot read LISP dependency");auto bytes=f.readAll();if(bytes.startsWith("\xef\xbb\xbf"))bytes.remove(0,3);QString source=QString::fromUtf8(bytes);if(source.contains(QChar::ReplacementCharacter))source=QString::fromLatin1(bytes);QScopedValueRollback<QString> directory(lispDirectory,QFileInfo(found).absolutePath());auto value=lisp.nested(source.toStdString(),{});if(!lispFiles.contains(found))lispFiles<<found;return value;
   }
   if(op=="LOAD_DIALOG"){
    require(a.size()==1,"LOAD_DIALOG expects a filename");QString path=lispName(a[0].string());if(QFileInfo(path).suffix().isEmpty())path+=".dcl";require(QFileInfo(path).suffix().compare("dcl",Qt::CaseInsensitive)==0,"DCL files only");
@@ -447,6 +469,15 @@ int main(int argc,char**argv){QApplication app(argc,argv);if(app.arguments().con
  QByteArray ribbonXml=R"CUI(<RibbonRoot><RibbonPanelSource UID="P" Text="Survey"><RibbonRow><RibbonCommandButton Text="Point" MenuMacroID="A"/></RibbonRow></RibbonPanelSource><RibbonTabSource Text="Test tab"><RibbonPanelSourceReference PanelId="P"/></RibbonTabSource></RibbonRoot>)CUI";
  try{auto pkg=nvcui::parse({macroXml,ribbonXml},"test");if(pkg.tabs.size()!=1||pkg.tabs[0].label!="Test tab"||pkg.tabs[0].panels[0].items[0].label!="Point"||nvcui::simpleMacro(pkg.tabs[0].panels[0].items[0].macro)!="_POINT")return 217;QFile mf(temp.filePath("MenuGroup.cui")),rf(temp.filePath("RibbonRoot.cui"));if(!mf.open(QIODevice::WriteOnly)||!rf.open(QIODevice::WriteOnly))return 218;mf.write(macroXml);rf.write(ribbonXml);mf.close();rf.close();auto plain=nvcui::load(mf.fileName());if(plain.tabs.empty())return 219;QString tar=nvcui::windowsTar();if(!tar.isEmpty()){QString zip=temp.filePath("sample.zip"),cuix=temp.filePath("sample.cuix");nvcui::archiveCommand(tar,{"-a","-cf",zip,"-C",temp.path(),"MenuGroup.cui","RibbonRoot.cui"});if(!QFile::rename(zip,cuix))return 220;auto packed=nvcui::load(cuix);if(packed.tabs.size()!=1||packed.tabs[0].label!="Test tab")return 221;}}catch(...){return 222;}
  QFile helper(temp.filePath("helper.lsp"));if(!helper.open(QIODevice::WriteOnly))return 223;helper.write("(defun helper (n) (+ n 10))");helper.close();if(!c.runLisp("(load \"helper\") (helper 2)",false,&result)||result!="12")return 224;
+ QString macroSource=cuiLispSource("^C^C^P(LOAD \"helper\");(helper 3);^P");
+ if(macroSource!="(LOAD \"helper\")\n(helper 3)"||!c.runLisp(macroSource,false,&result)||result!="13")return 230;
+ if(cuiLispSource("^P(princ \"a;^P()\") ;^P")!="(princ \"a;^P()\")"||!cuiLispSource("(helper 3);LINE;").isEmpty()||!cuiLispSource("(helper 3").isEmpty())return 231;
+ QTemporaryDir menuDir;if(!menuDir.isValid())return 232;
+ QFile compiled(menuDir.filePath("sample.vlx"));if(!compiled.open(QIODevice::WriteOnly))return 233;compiled.write("not executable; fixture");compiled.close();
+ QFile menuLisp(menuDir.filePath("menuhelper.lsp"));if(!menuLisp.open(QIODevice::WriteOnly))return 234;menuLisp.write("(defun menufn (n) (+ n 42))");menuLisp.close();
+ {QScopedValueRollback<QString> directory(c.lispDirectory,menuDir.path());
+  if(!c.runLisp(cuiLispSource("^P(load \"menuhelper\");(menufn 1);^P"),false,&result)||result!="43")return 235;
+  if(c.runLisp(cuiLispSource("^P(load \"sample\");(menufn 1);^P"),false,&result)||!result.contains("sample.vlx")||!result.contains("runtime not available"))return 236;}
  if(!c.runLisp("(setq ar (vlax-make-safearray vlax-vbDouble '(1 . 3))) (vlax-safearray-fill ar '(1 2 3)) (vlax-safearray-put-element ar 2 7) (vlax-safearray->list ar)",false,&result)||result!="(1 7 3)")return 225;
  if(!c.runLisp("(setq v (vlax-make-variant 19 vlax-vbLong)) (vlax-variant-type v)",false,&result)||result!="3")return 226;
 #ifdef Q_OS_WIN
@@ -500,10 +531,11 @@ int main(int argc,char**argv){QApplication app(argc,argv);if(app.arguments().con
  QObject::connect(appLoadAction,&QAction::triggered,[=]{cv->start("APPLOAD");});
  auto* pluginRibbon=new PluginRibbon(menuBarHost,menuStack,ribbon);
  auto cuiPaths=std::make_shared<QStringList>();
- auto invokeMacro=[=](QString raw){
+ auto invokeMacro=[=](QString raw,QString path){
   if(cv->lispRunning||!cv->command.isEmpty()){cv->say("Finish the active command before using a plugin tool.");return;}
   QString macro=nvcui::simpleMacro(raw),cmd=Canvas::lispCommandName(macro);
-  if(macro.startsWith('(')){cv->runLisp(macro);return;}
+  QScopedValueRollback<QString> directory(cv->lispDirectory,QFileInfo(path).absolutePath());
+  QString source=cuiLispSource(raw);if(!source.isEmpty()){cv->runLisp(source);return;}
   static const QSet<QString> allowed{"LINE","PLINE","ARC","CIRCLE","RECTANG","POINT","MOVE","COPY","ROTATE","TRIM","EXTEND","FILLET","DRAWORDER","EXPLODE","ERASE","UNDO","REDO","DIST","AREA","ZOOM","PAN","LAYER","PROPERTIES","PTYPE"};
   if(!QRegularExpression("^[A-Za-z0-9_.:-]+$").match(macro).hasMatch()||(!allowed.contains(cmd)&&!cv->lisp.hasCommand(cmd.toStdString()))){cv->say("Plugin macro unsupported or command not loaded: "+macro.left(160));return;}
   cv->input(cmd);input->setFocus();
@@ -512,7 +544,7 @@ int main(int argc,char**argv){QApplication app(argc,argv);if(app.arguments().con
   if(cv->lispRunning||!cv->command.isEmpty()){cv->say("Finish the active command first.");return;}
   QString path=QFileDialog::getOpenFileName(&w,"Load plugin menu",{},"CAD customization (*.cui *.cuix)");if(path.isEmpty())return;path=QFileInfo(path).canonicalFilePath();if(cuiPaths->contains(path)){pluginRibbon->selectPath(path);cv->say("Customization already loaded.");return;}
   if(QMessageBox::question(&w,"Load customization","Import menus from this trusted file? No plugin code runs during import.",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
-  try{auto pkg=nvcui::load(path);for(auto t:pkg.tabs){auto* page=new QWidget;auto* outer=new QVBoxLayout(page);outer->setContentsMargins(2,2,2,2);outer->setSpacing(0);auto* scroll=new QScrollArea(page);scroll->setWidgetResizable(true);scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);scroll->setFrameShape(QFrame::NoFrame);auto* inner=new QWidget;auto* groups=new QHBoxLayout(inner);groups->setContentsMargins(4,2,4,2);groups->setSpacing(6);for(auto panel:t.panels){auto* group=new QGroupBox(panel.label,inner);group->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Preferred);auto* buttons=new QGridLayout(group);buttons->setContentsMargins(6,16,6,5);buttons->setHorizontalSpacing(4);buttons->setVerticalSpacing(3);int j=0;for(auto item:panel.items){QString label=item.label;label.replace('&',"&&");auto* button=new QPushButton(label,group);button->setFixedHeight(28);button->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Fixed);button->setToolTip(item.macro.left(200));buttons->addWidget(button,j%3,j/3);++j;QObject::connect(button,&QPushButton::clicked,page,[invokeMacro,item]{invokeMacro(item.macro);});}groups->addWidget(group,0,Qt::AlignTop);}groups->addStretch();scroll->setWidget(inner);outer->addWidget(scroll);pluginRibbon->addPage(page,t.label,path);}cuiPaths->append(path);pluginRibbon->selectPath(path);cv->say(QString("CUI loaded: %1; unresolved references: %2.").arg(pkg.label).arg(pkg.unresolved));}catch(const std::exception& e){QMessageBox::warning(&w,"CUI load failed",QString::fromUtf8(e.what()));}
+  try{auto pkg=nvcui::load(path);for(auto t:pkg.tabs){auto* page=new QWidget;auto* outer=new QVBoxLayout(page);outer->setContentsMargins(2,2,2,2);outer->setSpacing(0);auto* scroll=new QScrollArea(page);scroll->setWidgetResizable(true);scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);scroll->setFrameShape(QFrame::NoFrame);auto* inner=new QWidget;auto* groups=new QHBoxLayout(inner);groups->setContentsMargins(4,2,4,2);groups->setSpacing(6);for(auto panel:t.panels){auto* group=new QGroupBox(panel.label,inner);group->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Preferred);auto* buttons=new QGridLayout(group);buttons->setContentsMargins(6,16,6,5);buttons->setHorizontalSpacing(4);buttons->setVerticalSpacing(3);int j=0;for(auto item:panel.items){QString label=item.label;label.replace('&',"&&");auto* button=new QPushButton(label,group);button->setFixedHeight(28);button->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Fixed);button->setToolTip(item.macro.left(200));buttons->addWidget(button,j%3,j/3);++j;QObject::connect(button,&QPushButton::clicked,page,[invokeMacro,item,path]{invokeMacro(item.macro,path);});}groups->addWidget(group,0,Qt::AlignTop);}groups->addStretch();scroll->setWidget(inner);outer->addWidget(scroll);pluginRibbon->addPage(page,t.label,path);}cuiPaths->append(path);pluginRibbon->selectPath(path);cv->say(QString("CUI loaded: %1; unresolved references: %2.").arg(pkg.label).arg(pkg.unresolved));}catch(const std::exception& e){QMessageBox::warning(&w,"CUI load failed",QString::fromUtf8(e.what()));}
  };
  cv->cuiUnloadDialog=[&w,cv,pluginRibbon,cuiPaths]{if(cuiPaths->isEmpty()){cv->say("No imported customizations.");return;}bool ok=false;QString path=QInputDialog::getItem(&w,"Unload customization","File:",*cuiPaths,0,false,&ok);if(!ok)return;pluginRibbon->removePath(path);cuiPaths->removeAll(path);cv->say("Customization unloaded.");};
  cv->pluginInspectDialog=[&w]{QString dir=QFileDialog::getExistingDirectory(&w,"Inspect installed plugin folder");if(dir.isEmpty())return;QDir base(dir);QDirIterator it(dir,QDir::Files|QDir::NoSymLinks,QDirIterator::Subdirectories);QMap<QString,int> counts;QStringList details;int scanned=0;const QSet<QString> types{"lsp","dcl","cui","cuix","mnu","mns","mnl","fas","vlx","arx","brx","zrx","grx","dbx","dll","exe","dvb","ocx"};while(it.hasNext()&&scanned<20000){QString p=it.next();++scanned;QString ext=QFileInfo(p).suffix().toLower();if(!types.contains(ext))continue;++counts[ext];if(details.size()<2000)details<<QString(".%1  %2").arg(ext,base.relativeFilePath(p));}QString report="Plugin compatibility inventory\nFolder: "+dir+"\nFiles examined: "+QString::number(scanned)+"\n\n";for(auto k=counts.begin();k!=counts.end();++k)report+=QString(".%1: %2\n").arg(k.key()).arg(k.value());report+="\nNo files were executed. FAS/VLX and native modules require a compatible licensed runtime.\n\n"+details.join('\n');if(it.hasNext()||details.size()>=2000)report+="\n[Inventory limited; more files may exist.]";QDialog d(&w);d.setWindowTitle("Plugin compatibility inventory");d.resize(720,500);QVBoxLayout l(&d);QPlainTextEdit out(report);out.setReadOnly(true);l.addWidget(&out);QPushButton copy("Copy report");l.addWidget(&copy);QObject::connect(&copy,&QPushButton::clicked,&d,[&]{QApplication::clipboard()->setText(report);});d.exec();};
