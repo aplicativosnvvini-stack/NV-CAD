@@ -1,7 +1,7 @@
 name: NV CAD Native Windows
 on:
   push:
-    branches: [nv-development]
+    branches: [nv-development, nv-topo-native]
   workflow_dispatch:
 jobs:
   windows:
