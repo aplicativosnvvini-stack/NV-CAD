@@ -3,11 +3,13 @@
 #include <QXmlStreamReader>
 #include <stdexcept>
 #include <vector>
+#include <functional>
 namespace nvcui {
 struct Item {QString label,macro;};
 struct Panel {QString label;QList<Item> items;};
 struct Tab {QString label;QList<Panel> panels;};
-struct Package {QString label;QList<Tab> tabs;int unresolved=0;};
+struct MenuEntry {QString label,macro;bool separator=false;std::vector<MenuEntry> children;};
+struct Package {QString label;QList<Tab> tabs;int unresolved=0;std::vector<MenuEntry> menus;};
 struct Element {QString name,text;QMap<QString,QString> attrs;std::vector<Element> children;
  QString attr(QString name)const{return attrs.value(name);}
  QString childText(QString name)const{for(auto& e:children)if(e.name==name)return e.text.trimmed();return {};}
@@ -23,17 +25,36 @@ inline Element readXml(QByteArray bytes){
 inline void find(const Element& e,const QString& name,QList<const Element*>& out){if(e.name==name)out.append(&e);for(auto& c:e.children)find(c,name,out);}
 inline QString title(const Element& e,QString fallback){auto s=e.attr("Text");if(s.isEmpty())s=e.childText("Name");if(s.isEmpty())s=e.attr("Name");return s.isEmpty()?fallback:s;}
 inline Package parse(const QList<QByteArray>& parts,QString fallback){
- QList<Element> roots;for(auto& part:parts)if(!part.isEmpty())roots.append(readXml(part));Package pkg;pkg.label=fallback;QMap<QString,Item> macros;QMap<QString,Panel> panels;QList<const Element*> tabs,panelsRaw,toolbarRaw;
+ QList<Element> roots;for(auto& part:parts)if(!part.isEmpty())roots.append(readXml(part));Package pkg;pkg.label=fallback;QMap<QString,Item> macros;QMap<QString,Panel> panels;QList<const Element*> tabs,panelsRaw,toolbarRaw,popRaw;
  for(auto& root:roots){QList<const Element*> group;find(root,"MenuGroup",group);for(auto* g:group){auto label=g->attr("DisplayName");if(label.isEmpty())label=g->attr("Name");if(!label.isEmpty())pkg.label=label;}
  QList<const Element*> entries;find(root,"MenuMacro",entries);for(auto* e:entries){QString id=e->attr("UID");QList<const Element*> commands;find(*e,"Command",commands);if(id.isEmpty()||commands.isEmpty())continue;QString command=commands.first()->text.trimmed();QList<const Element*> defs;find(*e,"Macro",defs);QString label=defs.isEmpty()?id:title(*defs.first(),id);if(!command.isEmpty())macros[id]={label,command};}
- find(root,"RibbonTabSource",tabs);find(root,"RibbonPanelSource",panelsRaw);find(root,"Toolbar",toolbarRaw);}
+ find(root,"RibbonTabSource",tabs);find(root,"RibbonPanelSource",panelsRaw);find(root,"Toolbar",toolbarRaw);find(root,"PopMenu",popRaw);}
+// Pull-down menus preserve the CUI order, separators and referenced submenus.
+ QMap<QString,const Element*> popById;QSet<QString> referenced;
+ for(auto* p:popRaw){auto id=p->attr("UID");if(!id.isEmpty())popById[id]=p;QList<const Element*> refs;find(*p,"PopMenuRef",refs);for(auto* ref:refs)referenced.insert(ref->attr("pUID"));}
+ int expanded=0;QSet<const Element*> active;
+ std::function<MenuEntry(const Element&,int)> expand=[&](const Element& p,int depth)->MenuEntry{
+  if(depth>24||active.contains(&p)||++expanded>4000)throw std::runtime_error("CUI pull-down menu complexity limit");
+  active.insert(&p);MenuEntry node{title(p,"Menu"),{},false,{}};
+  for(auto& e:p.children){
+   if(e.name=="PopMenuRef"){auto id=e.attr("pUID");if(!popById.contains(id)){++pkg.unresolved;continue;}auto sub=expand(*popById[id],depth+1);if(!sub.children.empty())node.children.push_back(std::move(sub));continue;}
+   if(e.name!="PopMenuItem")continue;if(++expanded>4000)throw std::runtime_error("CUI pull-down menu complexity limit");
+   if(e.attr("IsSeparator").compare("true",Qt::CaseInsensitive)==0||e.attr("IsSeparator")=="1"){node.children.push_back({{}, {},true,{}});continue;}
+   QString label=e.childText("NameRef");QList<const Element*> refs;find(e,"MacroRef",refs);auto id=refs.isEmpty()?e.attr("MenuMacroID"):refs.first()->attr("MenuMacroID");
+   if(!macros.contains(id)){++pkg.unresolved;if(!label.isEmpty())node.children.push_back({label,{},false,{}});continue;}
+   auto item=macros[id];if(label.isEmpty())label=title(e,item.label);node.children.push_back({label,item.macro,false,{}});
+  }
+  active.remove(&p);return node;
+ };
+ for(auto* p:popRaw)if(!referenced.contains(p->attr("UID"))){auto node=expand(*p,0);if(!node.children.empty())pkg.menus.push_back(std::move(node));}
+ 
  for(auto* e:panelsRaw){Panel p{title(*e,"Panel"),{}};QList<const Element*> buttons;find(*e,"RibbonCommandButton",buttons);for(auto* b:buttons){auto id=b->attr("MenuMacroID");if(!macros.contains(id)){++pkg.unresolved;continue;}auto value=macros[id];value.label=title(*b,value.label);p.items.append(value);}if(!e->attr("UID").isEmpty())panels[e->attr("UID")]=p;}
  QSet<QString> used;for(auto* e:tabs){Tab t{title(*e,pkg.label),{}};QList<const Element*> refs;find(*e,"RibbonPanelSourceReference",refs);for(auto* r:refs){auto id=r->attr("PanelId");if(!panels.contains(id)){++pkg.unresolved;continue;}if(!panels[id].items.isEmpty()){t.panels.append(panels[id]);used.insert(id);}}if(!t.panels.isEmpty())pkg.tabs.append(t);}
  Tab extras{pkg.label,{}};for(auto it=panels.begin();it!=panels.end();++it)if(!used.contains(it.key())&&!it.value().items.isEmpty())extras.panels.append(it.value());
  for(auto* e:toolbarRaw){Panel p{title(*e,"Toolbar"),{}};QList<const Element*> buttons;find(*e,"ToolbarButton",buttons);for(auto* b:buttons){auto id=b->attr("MenuMacroID");if(id.isEmpty())id=b->childText("MenuMacroID");if(!macros.contains(id)){++pkg.unresolved;continue;}auto value=macros[id];value.label=title(*b,value.label);p.items.append(value);}if(!p.items.isEmpty())extras.panels.append(p);}
  if(!extras.panels.isEmpty())pkg.tabs.append(extras);
- if(pkg.tabs.isEmpty()&&!macros.isEmpty()){Panel p{"Commands",{}};for(auto i:macros)p.items.append(i);pkg.tabs.append(Tab{pkg.label,{p}});}
- if(pkg.tabs.isEmpty())throw std::runtime_error("No supported CUI commands or ribbon panels found");
+ if(pkg.tabs.isEmpty()&&pkg.menus.empty()&&!macros.isEmpty()){Panel p{"Commands",{}};for(auto i:macros)p.items.append(i);pkg.tabs.append(Tab{pkg.label,{p}});}
+ if(pkg.tabs.isEmpty()&&pkg.menus.empty())throw std::runtime_error("No supported CUI commands or menus found");
  int buttons=0;for(auto& t:pkg.tabs)for(auto& p:t.panels)buttons+=p.items.size();if(buttons>2000||pkg.tabs.size()>100)throw std::runtime_error("CUI interface size limit");return pkg;
 }
 inline QByteArray archiveCommand(QString program,QStringList args,bool required=true){
